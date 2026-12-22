@@ -34,7 +34,7 @@ private fun TargetProApp() {
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
-    var showProducts by remember { mutableStateOf(false) }
+    var showProducts by remember { mutableStateOf(false) }\n    var showInstallments by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -51,7 +51,7 @@ private fun TargetProApp() {
                     TextButton(onClick = { showProducts = false }) { Text("رجوع إلى المزيد") }
                     ProductManagementScreen()
                 }
-                showPlanner -> Column(Modifier.padding(padding)) {
+                showInstallments -> Column(Modifier.padding(padding)) {\n                    TextButton(onClick = { showInstallments = false }) { Text("رجوع إلى المزيد") }\n                    InstallmentsScreen()\n                }\n                showPlanner -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
                     TargetPlannerScreen()
                 }
