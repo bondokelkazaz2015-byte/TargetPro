@@ -21,7 +21,7 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
 
 @Composable fun CustomersScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
- var add by remember{mutableStateOf(false)};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")}
+ var add by remember{mutableStateOf(false)};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  val shown=data.filter{filter=="الكل"||it.stage==filter}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -37,12 +37,13 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
      DropdownMenu(sm,{sm=false}){stages.forEach{s->DropdownMenuItem(text={Text(s)},onClick={val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(stage=s);writeLeads(c,data)};sm=false})}}
-     TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data)}){Text("حذف العميل")}
+     TextButton(onClick={pendingDeleteLead=lead}){Text("حذف العميل")}
     }else Text("اضغط لعرض التفاصيل",style=MaterialTheme.typography.labelSmall)
    }}
   }}
  }
  if(add) LeadDialog({add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
+ pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
 @Composable private fun LeadDialog(close:()->Unit,save:(String,String,String,String)->Unit){
  var n by remember{mutableStateOf("")};var p by remember{mutableStateOf("")};var pr by remember{mutableStateOf("القروض الزراعية")};var no by remember{mutableStateOf("")};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
@@ -58,7 +59,7 @@ private data class Staff(val id:String,val name:String,val branch:String,val tit
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ")}}).apply()}
 @Composable fun TeamScreen(){
- val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)}
+ val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)};var pendingDeleteStaff by remember{mutableStateOf<Staff?>(null)}
  val branches=listOf("كل الفروع")+data.map{it.branch}.distinct();val shown=data.filter{branch=="كل الفروع"||it.branch==branch}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة الفريق والفروع",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -72,12 +73,13 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
     Text(s.name,fontWeight=FontWeight.Bold);Text("الفرع: ${s.branch} • ${s.title}")
     if(open){val t=s.target.toDoubleOrNull()?:0.0;val a=s.done.toDoubleOrNull()?:0.0
      Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
-     TextButton(onClick={data.removeAll{it.id==s.id};writeStaff(c,data)}){Text("حذف الموظف")}
+     TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
     }
    }}
   }}
  }
  if(add) StaffDialog({add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}
+ pendingDeleteStaff?.let { staff -> AlertDialog(onDismissRequest={pendingDeleteStaff=null},title={Text("تأكيد حذف الموظف")},text={Text("هل تؤكد حذف ${staff.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==staff.id};writeStaff(c,data);pendingDeleteStaff=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteStaff=null}){Text("إلغاء")}}) }
 }
 @Composable private fun StaffDialog(close:()->Unit,save:(String,String,String,String,String)->Unit){
  var n by remember{mutableStateOf("")};var b by remember{mutableStateOf("")};var t by remember{mutableStateOf("موظف")};var tar by remember{mutableStateOf("")};var done by remember{mutableStateOf("")};var err by remember{mutableStateOf("")}
