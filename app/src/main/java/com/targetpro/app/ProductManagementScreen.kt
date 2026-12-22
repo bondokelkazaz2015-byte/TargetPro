@@ -32,6 +32,8 @@ fun ProductManagementScreen() {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var archiveName by remember { mutableStateOf<String?>(null) }
+    var pendingName by remember { mutableStateOf<String?>(null) }
+    var confirmEditorSave by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("إدارة المنتجات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -80,23 +82,47 @@ fun ProductManagementScreen() {
                     clean in fixedProducts -> error = "هذا الاسم مستخدم ضمن المنتجات الأساسية."
                     customProducts.any { it.equals(clean, true) && it != editingName } -> error = "هذا المنتج موجود بالفعل."
                     else -> {
-                        val updated = customProducts.toMutableList()
-                        val old = editingName
-                        if (old == null) updated.add(clean) else {
-                            val index = updated.indexOf(old)
-                            if (index >= 0) updated[index] = clean
-                            if (old != clean) migrateProductSettings(prefs, old, clean)
-                        }
-                        prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
-                        refresh++
+                        pendingName = clean
+                        confirmEditorSave = true
                         showEditor = false
-                        Toast.makeText(context, if (old == null) "تمت إضافة المنتج" else "تم تعديل اسم المنتج", Toast.LENGTH_SHORT).show()
                     }
                 }
             }) { Text("حفظ") }
         },
         dismissButton = { TextButton(onClick = { showEditor = false }) { Text("إلغاء") } }
     )
+
+    if (confirmEditorSave) {
+        val newName = pendingName.orEmpty()
+        val oldName = editingName
+        AlertDialog(
+            onDismissRequest = { confirmEditorSave = false; pendingName = null },
+            title = { Text(if (oldName == null) "تأكيد إضافة المنتج" else "تأكيد تعديل المنتج") },
+            text = {
+                Column {
+                    if (oldName != null) Text("الاسم الحالي: $oldName")
+                    Text("الاسم الجديد: $newName", fontWeight = FontWeight.Bold)
+                    Text("هل تؤكد تنفيذ العملية؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = customProducts.toMutableList()
+                    if (oldName == null) updated.add(newName) else {
+                        val index = updated.indexOf(oldName)
+                        if (index >= 0) updated[index] = newName
+                        if (oldName != newName) migrateProductSettings(prefs, oldName, newName)
+                    }
+                    prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    refresh++
+                    confirmEditorSave = false
+                    pendingName = null
+                    Toast.makeText(context, if (oldName == null) "تمت إضافة المنتج" else "تم تعديل اسم المنتج", Toast.LENGTH_SHORT).show()
+                }) { Text("تأكيد") }
+            },
+            dismissButton = { TextButton(onClick = { confirmEditorSave = false; pendingName = null }) { Text("إلغاء") } }
+        )
+    }
 
     archiveName?.let { item ->
         AlertDialog(
