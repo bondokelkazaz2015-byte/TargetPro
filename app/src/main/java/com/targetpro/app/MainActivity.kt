@@ -81,8 +81,7 @@ private fun TargetProApp() {
 private fun Dashboard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val dashboardProducts = remember(refresh) {
+    val dashboardProducts = remember {
         Products + (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() && it !in Products }
     }
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
@@ -99,7 +98,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             val q1 = parseLocalizedDouble(prefs.getString(key + "q1", "25") ?: "25") ?: 25.0
             val annual = if (q1 > 0) amount * 100.0 / q1 else 0.0
             val target = if (countBased) kotlin.math.round(annual).toInt().toDouble() else annual
-            var achievedText by remember(product, refresh) { mutableStateOf(prefs.getString("achieved_$product", "0") ?: "0") }
+            var achievedText by remember(product) { mutableStateOf(prefs.getString("achieved_$product", "0") ?: "0") }
             val achievedValue = parseLocalizedDouble(achievedText) ?: 0.0
             val achieved = if (countBased) achievedValue.toInt().coerceAtLeast(0).toDouble() else achievedValue.coerceAtLeast(0.0)
             val ratio = if (target > 0) achieved / target else 0.0
@@ -153,7 +152,6 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             val normalized = normalizeDigits(raw)
                             achievedText = normalized
                             prefs.edit().putString("achieved_$product", normalized).apply()
-                            refresh++
                         },
                         label = { Text(if (countBased) "تحديث عدد المحقق ($unit)" else "تحديث المحقق (جنيه)") },
                         singleLine = true,
