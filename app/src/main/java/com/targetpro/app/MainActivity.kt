@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,28 +79,92 @@ private fun TargetProApp() {
 
 @Composable
 private fun Dashboard(modifier: Modifier = Modifier) {
-    var annual by remember { mutableStateOf("666667") }
-    var achieved by remember { mutableStateOf("0") }
-    val target = annual.toDoubleOrNull() ?: 0.0
-    val actual = achieved.toDoubleOrNull() ?: 0.0
     val context = LocalContext.current
-    val dashboardProducts = remember { Products + (context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE).getString("custom_products", "") ?: "").split("\\n").filter { it.isNotBlank() && it !in Products } }
-    val progress = if (target > 0) (actual / target).coerceIn(0.0, 1.0).toFloat() else 0f
+    val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val dashboardProducts = remember(refresh) {
+        Products + (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() && it !in Products }
+    }
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
-        item { Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp)) }
-        item { Card(shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
-            Text("نسبة الإنجاز الإجمالية")
-            Text("${(progress * 100).toInt()}%", fontSize = 34.sp, color = Blue, fontWeight = FontWeight.Bold)
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
-            Text("المتبقي: ${ (target - actual).coerceAtLeast(0.0).toLong() } جنيه", modifier = Modifier.padding(top = 8.dp))
-        } } }
-        item { OutlinedTextField(annual, { annual = it }, label = { Text("المستهدف السنوي (جنيه)") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) }
-        item { OutlinedTextField(achieved, { achieved = it }, label = { Text("الإنجاز الفعلي (للعرض التجريبي)") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
-        item { Text("أداء المنتجات", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp)) }
-        items(dashboardProducts.size) { index -> Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) { Row(Modifier.padding(14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(dashboardProducts[index]); Text("0%", color = Blue, fontWeight = FontWeight.Bold) } } }
+        item {
+            Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp))
+            Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        items(dashboardProducts.size) { index ->
+            val product = dashboardProducts[index]
+            val key = "product_$product:"
+            val countBased = product == "العملاء الجدد" || product == "بطاقات الائتمان"
+            val unit = when (product) { "العملاء الجدد" -> "عميل"; "بطاقات الائتمان" -> "بطاقة"; else -> "جنيه" }
+            val amount = parseLocalizedDouble(prefs.getString(key + "amount", "") ?: "") ?: 0.0
+            val q1 = parseLocalizedDouble(prefs.getString(key + "q1", "25") ?: "25") ?: 25.0
+            val annual = if (q1 > 0) amount * 100.0 / q1 else 0.0
+            val target = if (countBased) kotlin.math.round(annual).toInt().toDouble() else annual
+            var achievedText by remember(product, refresh) { mutableStateOf(prefs.getString("achieved_$product", "0") ?: "0") }
+            val achievedValue = parseLocalizedDouble(achievedText) ?: 0.0
+            val achieved = if (countBased) achievedValue.toInt().coerceAtLeast(0).toDouble() else achievedValue.coerceAtLeast(0.0)
+            val ratio = if (target > 0) achieved / target else 0.0
+            val percent = if (target > 0) ratio * 100.0 else 0.0
+            val remaining = (target - achieved).coerceAtLeast(0.0)
+            val progress = ratio.coerceIn(0.0, 1.0).toFloat()
+            val milestone = when {
+                percent >= 200 -> "🚀 إنجاز أسطوري"
+                percent >= 150 -> "👑 بطل التميز"
+                percent >= 125 -> "🥇 إنجاز استثنائي"
+                percent >= 100 -> "🏆 حققت المستهدف"
+                percent >= 75 -> "🔥 اقتربت"
+                percent >= 50 -> "⭐ نصف الطريق"
+                percent >= 25 -> "🌱 بداية قوية"
+                else -> "واصل التقدم"
+            }
+            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(product, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(if (target > 0) "\${String.format(java.util.Locale.US, "%.1f", percent)}%" else "لم يسجل بعد",
+                            color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("المستهدف", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text("\${englishNumber(target)} $unit", fontWeight = FontWeight.Bold)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("المحقق", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                            Text("\${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("المتبقي: \${englishNumber(remaining)} $unit", fontSize = 13.sp)
+                        Text("نسبة التحقيق: \${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(13.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
+                        Box(Modifier.fillMaxWidth(progress).height(13.dp).background(
+                            Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))),
+                            RoundedCornerShape(20.dp)
+                        ))
+                    }
+                    if (percent > 100) Text("تجاوزت المستهدف بنسبة \${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
+                        color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                    Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                    OutlinedTextField(
+                        value = achievedText,
+                        onValueChange = { raw ->
+                            val normalized = normalizeDigits(raw)
+                            achievedText = normalized
+                            prefs.edit().putString("achieved_$product", normalized).apply()
+                            refresh++
+                        },
+                        label = { Text(if (countBased) "تحديث عدد المحقق ($unit)" else "تحديث المحقق (جنيه)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    )
+                    if (countBased) Text("يتم احتساب الأفراد والبطاقات بأعداد صحيحة فقط.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
     }
 }
-
 @Composable
 private fun SimplePage(title: String, description: String) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
