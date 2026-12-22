@@ -21,7 +21,7 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
 
 @Composable fun CustomersScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
- var add by remember{mutableStateOf(false)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
+ var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  val shown=data.filter{(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -38,18 +38,20 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
      DropdownMenu(sm,{sm=false}){stages.forEach{s->DropdownMenuItem(text={Text(s)},onClick={val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(stage=s);writeLeads(c,data)};sm=false})}}
+     TextButton(onClick={editingLead=lead}){Text("تعديل البيانات")}
      TextButton(onClick={pendingDeleteLead=lead}){Text("حذف العميل")}
     }else Text("اضغط لعرض التفاصيل",style=MaterialTheme.typography.labelSmall)
    }}
   }}
  }
- if(add) LeadDialog({add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
+ if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
+ editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data)};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
  pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
-@Composable private fun LeadDialog(close:()->Unit,save:(String,String,String,String)->Unit){
- var n by remember{mutableStateOf("")};var p by remember{mutableStateOf("")};var pr by remember{mutableStateOf("القروض الزراعية")};var no by remember{mutableStateOf("")};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
+@Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
+ var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
  val products=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")
- AlertDialog(onDismissRequest=close,title={Text("إضافة عميل")},text={Column(Modifier.heightIn(max=450.dp)){
+ AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp)){
   OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف (اختياري)")})
   Box{OutlinedButton(onClick={menu=true}){Text("المنتج: $pr")};DropdownMenu(menu,{menu=false}){products.forEach{x->DropdownMenuItem(text={Text(x)},onClick={pr=x;menu=false})}}}
   OutlinedTextField(no,{no=it},label={Text("ملاحظات / الخطوة القادمة")},minLines=2);if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
