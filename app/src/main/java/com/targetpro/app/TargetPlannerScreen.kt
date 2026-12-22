@@ -1,5 +1,6 @@
 package com.targetpro.app
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -7,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -16,6 +18,8 @@ private val moneyFormat = DecimalFormat("#,##0.##")
 
 @Composable
 fun TargetPlannerScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
     val products = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
     var product by remember { mutableStateOf(products[0]) }
     var productMenu by remember { mutableStateOf(false) }
@@ -27,6 +31,19 @@ fun TargetPlannerScreen() {
     var q2 by remember { mutableStateOf("25") }
     var q3 by remember { mutableStateOf("25") }
     var q4 by remember { mutableStateOf("35") }
+    var hasSaved by remember { mutableStateOf(false) }
+
+    LaunchedEffect(product) {
+        val p = "product_$product:"
+        hasSaved = prefs.contains(p + "amount")
+        baselineMode = prefs.getString(p + "mode", "الربع الأول") ?: "الربع الأول"
+        baselineAmount = prefs.getString(p + "amount", "100000") ?: "100000"
+        baselinePercent = prefs.getString(p + "basePercent", "15") ?: "15"
+        q1 = prefs.getString(p + "q1", "15") ?: "15"
+        q2 = prefs.getString(p + "q2", "25") ?: "25"
+        q3 = prefs.getString(p + "q3", "25") ?: "25"
+        q4 = prefs.getString(p + "q4", "35") ?: "35"
+    }
 
     val amount = baselineAmount.toDoubleOrNull() ?: 0.0
     val basePct = baselinePercent.toDoubleOrNull() ?: 0.0
@@ -36,15 +53,13 @@ fun TargetPlannerScreen() {
     } else if (basePct > 0) amount * 100.0 / basePct else 0.0
     val percentages = listOf(q1, q2, q3, q4).map { it.toDoubleOrNull() ?: 0.0 }
     val totalPct = percentages.sum()
-    val valid = annual > 0 && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01
-    val quarterAmounts = percentages.map { annual * it / 100.0 }
-    val monthAmounts = if (baselineMode == "الشهر الأول") {
-        listOf(
-            amount,
-            ((quarterAmounts[0] - amount) / 2.0).coerceAtLeast(0.0),
-            ((quarterAmounts[0] - amount) / 2.0).coerceAtLeast(0.0)
-        )
-    } else List(3) { quarterAmounts[0] / 3.0 }
+    val quarters = percentages.map { annual * it / 100.0 }
+    val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
+    val valid = annual > 0 && amount > 0 && percentages.all { it >= 0 } &&
+        kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
+    val firstQuarterMonths = if (baselineMode == "الشهر الأول") {
+        listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0)
+    } else List(3) { quarters[0] / 3.0 }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("إعداد المستهدفات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -55,6 +70,7 @@ fun TargetPlannerScreen() {
                 products.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { product = item; productMenu = false }) }
             }
         }
+        if (hasSaved) Text("يوجد مستهدف محفوظ لهذا المنتج", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         Spacer(Modifier.height(10.dp))
         Box {
             OutlinedButton(onClick = { modeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("طريقة إدخال الأساس: $baselineMode") }
@@ -71,14 +87,8 @@ fun TargetPlannerScreen() {
         Spacer(Modifier.height(16.dp))
         Text("نسب توزيع الأرباع", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text("يجب أن يكون مجموع نسب الأرباع الأربعة 100%.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-        val quarterFields = listOf("الربع الأول" to q1, "الربع الثاني" to q2, "الربع الثالث" to q3, "الربع الرابع" to q4)
-        quarterFields.forEachIndexed { index, pair ->
-            OutlinedTextField(
-                value = pair.second,
-                onValueChange = { value -> when (index) { 0 -> q1 = value; 1 -> q2 = value; 2 -> q3 = value; else -> q4 = value } },
-                label = { Text("نسبة ${pair.first} (%)") },
-                modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
-            )
+        listOf("الربع الأول" to q1, "الربع الثاني" to q2, "الربع الثالث" to q3, "الربع الرابع" to q4).forEachIndexed { i, pair ->
+            OutlinedTextField(value = pair.second, onValueChange = { v -> when (i) { 0 -> q1 = v; 1 -> q2 = v; 2 -> q3 = v; else -> q4 = v } }, label = { Text("نسبة ${pair.first} (%)") }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
         }
         Text("إجمالي النسب: ${moneyFormat.format(totalPct)}%", modifier = Modifier.padding(top = 8.dp), color = if (kotlin.math.abs(totalPct - 100.0) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
@@ -86,18 +96,24 @@ fun TargetPlannerScreen() {
             Column(Modifier.padding(16.dp)) {
                 Text("نتيجة التوزيع — $product", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("المستهدف السنوي: ${moneyFormat.format(annual)} جنيه", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                if (!valid) Text("راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-                quarterAmounts.forEachIndexed { index, value ->
-                    Text("الربع ${index + 1}: ${moneyFormat.format(value)} جنيه", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
-                    if (index == 0) {
-                        val labels = listOf("الشهر الأول", "الشهر الثاني", "الشهر الثالث")
-                        monthAmounts.forEachIndexed { m, v -> Text("  ${labels[m]}: ${moneyFormat.format(v)} جنيه", fontSize = 13.sp) }
-                    } else {
-                        repeat(3) { m -> Text("  الشهر ${m + 1}: ${moneyFormat.format(value / 3.0)} جنيه", fontSize = 13.sp) }
-                    }
+                if (!valid) Text(if (!firstMonthFits) "مبلغ الشهر الأول أكبر من مستهدف الربع الأول؛ راجع النسب أو المبلغ." else "راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                quarters.forEachIndexed { i, value ->
+                    Text("الربع ${i + 1}: ${moneyFormat.format(value)} جنيه", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
+                    val months = if (i == 0) firstQuarterMonths else List(3) { value / 3.0 }
+                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${moneyFormat.format(v)} جنيه", fontSize = 13.sp) }
                 }
             }
         }
-        Text("يمكن تعديل توزيع أي شهر لاحقًا دون تغيير نسب الأرباع.", modifier = Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        Button(onClick = {
+            val p = "product_$product:"
+            prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
+                .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
+                .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
+            hasSaved = true
+            Toast.makeText(context, "تم حفظ مستهدف $product على الجهاز", Toast.LENGTH_SHORT).show()
+        }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+            Text(if (hasSaved) "حفظ التعديلات" else "حفظ واعتماد المستهدف")
+        }
+        Text("يتم حفظ إعدادات كل منتج بشكل مستقل على هذا الجهاز.", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     }
 }
