@@ -38,7 +38,7 @@ private fun TargetProApp() {
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
     var showProducts by remember { mutableStateOf(false) }
-    var showReports by remember { mutableStateOf(false) }
+    var showReports by remember { mutableStateOf(false) }\n    var showTasks by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -47,11 +47,11 @@ private fun TargetProApp() {
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
+                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
             } }
         }) { padding ->
             when {
-                showReports -> Column(Modifier.padding(padding)) {
+                showTasks -> Column(Modifier.padding(padding)) {\n                    TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }\n                    TasksScreen()\n                }\n                showReports -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showReports = false }) { Text("رجوع إلى المزيد") }
                     ReportsIncentivesScreen()
                 }
