@@ -60,8 +60,8 @@ private fun TargetProApp() {
                 }
                 tab == 0 -> Dashboard(Modifier.padding(padding))
                 tab == 1 -> AchievementsScreen()
-                tab == 2 -> SimplePage("العملاء", "العملاء المستهدفون والمتابعة والتحويل إلى عميل حالي")
-                tab == 3 -> SimplePage("الفريق والفروع", "إدارة الموظفين ومقارنة الأداء")
+                tab == 2 -> CustomersScreen()
+                tab == 3 -> TeamScreen()
                 tab == 4 -> InstallmentsScreen()
                 else -> Column(Modifier.padding(padding).padding(18.dp)) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
