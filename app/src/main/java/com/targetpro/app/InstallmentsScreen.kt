@@ -39,6 +39,7 @@ private data class InstallmentEntry(
 
 private val installmentDateFormat = DateTimeFormatter.ISO_LOCAL_DATE
 private val installmentCycles = listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي", "دفعة واحدة")
+private val installmentLoanTypes = listOf("القروض المضمنة", "القروض غير المضمنة", "القروض الزراعية", "القروض متناهية الصغر")
 private fun cycleMonths(cycle: String): Long = when (cycle) {
     "ربع سنوي" -> 3L
     "نصف سنوي" -> 6L
@@ -101,7 +102,8 @@ fun InstallmentsScreen() {
     // Paid installments remain in local history, but disappear from the active follow-up list.
     val visible = entries.withIndex().filter { indexed ->
         val item = indexed.value
-        YearMonth.from(item.dueDate) == month &&
+        item.loanType in installmentLoanTypes &&
+            YearMonth.from(item.dueDate) == month &&
             when (statusFilter) {
                 "لم يتم السداد" -> item.paid <= 0.004
                 "تم السداد جزئيًا" -> item.paid > 0.004 && !item.isPaid
@@ -135,7 +137,7 @@ fun InstallmentsScreen() {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(loanFilter) }
                 DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
-                    (listOf("كل أنواع القروض") + entries.map { it.loanType }.distinct().sorted()).forEach { option ->
+                    (listOf("كل أنواع القروض") + installmentLoanTypes).forEach { option ->
                         DropdownMenuItem(text = { Text(option) }, onClick = { loanFilter = option; loanMenu = false })
                     }
                 }
@@ -364,7 +366,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                 Box {
                     OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("نوع القرض: $loanType") }
                     DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
-                        listOf("القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع", "بطاقات الائتمان", "أخرى").forEach { option ->
+                        installmentLoanTypes.forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = { loanType = option; loanMenu = false })
                         }
                     }
