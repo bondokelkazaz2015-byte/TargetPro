@@ -55,7 +55,8 @@ private fun TargetProApp() {
                 showInstallments -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showInstallments = false }) { Text("رجوع إلى المزيد") }
                     InstallmentsScreen()
-                }\n                showPlanner -> Column(Modifier.padding(padding)) {
+                }
+                showPlanner -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
                     TargetPlannerScreen()
                 }
