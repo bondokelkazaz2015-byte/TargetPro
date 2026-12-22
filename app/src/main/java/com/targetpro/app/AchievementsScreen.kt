@@ -25,22 +25,26 @@ private data class AchievementRecord(
     val customer: String,
     val amount: Double,
     val status: String,
-    val date: String
+    val date: String,
+    val installmentAmount: Double = 0.0,
+    val installmentCycle: String = "",
+    val firstInstallmentDate: String = "",
+    val installmentCount: Int = 0
 )
 
 private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     val raw = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).getString("records", "") ?: ""
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
-        if (p.size != 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5])
+        if (p.size < 6) null else try {
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0)
         } catch (_: Exception) { null }
     }.toList()
 }
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date).joinToString("~")
+        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString()).joinToString("~")
     }
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
@@ -56,6 +60,7 @@ fun AchievementsScreen() {
     var showAdd by remember { mutableStateOf(false) }
     var pendingStatus by remember { mutableStateOf<String?>(null) }
     var selectedRecord by remember { mutableStateOf<String?>(null) }
+    var showDisbursementForm by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("تسجيل الإنجازات والعمليات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -84,7 +89,7 @@ fun AchievementsScreen() {
                             Text(if (record.product == "العملاء الجدد") "عدد العملاء: ${englishNumber(record.amount)}" else if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
                             Text("التاريخ: ${record.date}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (record.product in approvalProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
-                                OutlinedButton(onClick = { selectedRecord = record.id; pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(if (record.product == "بطاقات الائتمان") "تأكيد إصدار البطاقة" else "تسجيل تم الصرف") }
+                                OutlinedButton(onClick = { selectedRecord = record.id; if (record.product in loanProducts) showDisbursementForm = true else pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(if (record.product == "بطاقات الائتمان") "تأكيد إصدار البطاقة" else "تسجيل تم الصرف") }
                             }
                             if (record.product in approvalProducts && record.status != "مرفوض" && record.status != "تم الصرف") {
                                 TextButton(onClick = { selectedRecord = record.id; pendingStatus = "مرفوض" }) { Text(if (record.product == "بطاقات الائتمان") "رفض البطاقة" else "رفض الطلب") }
@@ -111,6 +116,20 @@ fun AchievementsScreen() {
 
     val recordId = selectedRecord
     val newStatus = pendingStatus
+    if (showDisbursementForm && recordId != null) {
+        val record = records.firstOrNull { it.id == recordId }
+        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count ->
+            createDisbursedInstallmentSchedule(context, record.customer, record.product, installmentAmount, cycle, firstDate, count)
+            val index = records.indexOfFirst { it.id == recordId }
+            if (index >= 0) {
+                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count)
+                saveAchievementRecords(context, records)
+            }
+            Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
+            showDisbursementForm = false
+            selectedRecord = null
+        })
+    }
     if (recordId != null && newStatus != null) {
         val record = records.firstOrNull { it.id == recordId }
         if (record != null) AlertDialog(
@@ -195,4 +214,78 @@ private fun AddAchievementDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+}
+
+
+@Composable
+private fun DisbursementScheduleDialog(
+    record: AchievementRecord,
+    onDismiss: () -> Unit,
+    onConfirm: (Double, String, LocalDate, Int) -> Unit
+) {
+    var amountText by remember(record.id) { mutableStateOf("") }
+    var cycle by remember(record.id) { mutableStateOf("شهري") }
+    var cycleMenu by remember { mutableStateOf(false) }
+    var firstDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
+    var countText by remember(record.id) { mutableStateOf("12") }
+    var error by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("بيانات الصرف وجدول الأقساط") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp)) {
+                Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
+                Text("نوع القرض: ${record.product}")
+                Text("مبلغ القرض المصروف: ${englishNumber(record.amount)} جنيه")
+                OutlinedTextField(amountText, { amountText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true)
+                Box {
+                    OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
+                    DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي", "دفعة واحدة").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; if (option == "دفعة واحدة") countText = "1"; cycleMenu = false })
+                        }
+                    }
+                }
+                OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ بداية أول قسط (YYYY-MM-DD)") }, singleLine = true)
+                if (cycle != "دفعة واحدة") OutlinedTextField(countText, { countText = normalizeDigits(it); error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val amount = parseLocalizedDouble(amountText)
+                val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { null }
+                val count = if (cycle == "دفعة واحدة") 1 else parseLocalizedInt(countText)
+                when {
+                    amount == null || amount <= 0 -> error = "أدخل مبلغ القسط صحيحًا."
+                    date == null -> error = "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
+                    count == null || count !in 1..600 -> error = "عدد الأقساط من 1 إلى 600."
+                    else -> confirm = true
+                }
+            }) { Text("مراجعة وتأكيد") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+    if (confirm) {
+        val amount = parseLocalizedDouble(amountText) ?: 0.0
+        val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { LocalDate.now() }
+        val count = if (cycle == "دفعة واحدة") 1 else (parseLocalizedInt(countText) ?: 1)
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("تأكيد بيانات صرف القرض") },
+            text = { Column {
+                Text("العميل: ${record.customer}")
+                Text("مبلغ القرض: ${englishNumber(record.amount)} جنيه")
+                Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
+                Text("الدورية: $cycle")
+                Text("بداية أول قسط: $date")
+                Text("عدد الأقساط: $count")
+                Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
+                Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
+            } },
+            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count) }) { Text("تأكيد الصرف والحفظ") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("رجوع للتعديل") } }
+        )
+    }
 }
