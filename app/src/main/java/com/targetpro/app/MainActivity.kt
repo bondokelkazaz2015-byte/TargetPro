@@ -152,7 +152,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                     OutlinedTextField(
                         value = achievedText,
                         onValueChange = { raw ->
-                            val normalized = normalizeDigits(raw)
+                            val normalized = if (countBased) normalizeDigits(raw).filter { it in '0'..'9' } else normalizeDigits(raw)
                             achievedText = normalized
                             prefs.edit().putString("achieved_$product", normalized).apply()
                         },
