@@ -41,6 +41,7 @@ fun TargetPlannerScreen() {
     var q3 by remember { mutableStateOf("25") }
     var q4 by remember { mutableStateOf("35") }
     var hasSaved by remember { mutableStateOf(false) }
+    var pendingSaveAction by remember { mutableStateOf("") }
 
     LaunchedEffect(product) {
         val p = "product_$product:"
@@ -114,33 +115,52 @@ fun TargetPlannerScreen() {
                 }
             }
         }
-        Button(onClick = {
-            val p = "product_$product:"
-            prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
-                .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
-                .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
-            hasSaved = true
-            Toast.makeText(context, "تم حفظ مستهدف $product على الجهاز", Toast.LENGTH_SHORT).show()
-        }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Button(onClick = { pendingSaveAction = "save" }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
             Text(if (hasSaved) "حفظ التعديلات" else "حفظ واعتماد المستهدف")
         }
-        OutlinedButton(onClick = {
-            val p = "product_$product:"
-            prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
-                .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
-                .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
-            hasSaved = true
-            val next = products.firstOrNull { candidate -> !prefs.contains("product_$candidate:amount") && candidate != product }
-            if (next != null) {
-                product = next
-                Toast.makeText(context, "تم الحفظ. أضف مستهدف المنتج التالي: $next", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, "تم الحفظ. كل المنتجات الحالية لها مستهدف؛ أضف منتجًا جديدًا أو اختر منتجًا للتعديل.", Toast.LENGTH_LONG).show()
-            }
-        }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        OutlinedButton(onClick = { pendingSaveAction = "save_next" }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Text("حفظ وإضافة مستهدف منتج آخر")
         }
         Text("يتم حفظ إعدادات كل منتج بشكل مستقل على هذا الجهاز.", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    }
+
+    if (pendingSaveAction.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { pendingSaveAction = "" },
+            title = { Text("تأكيد حفظ المستهدف") },
+            text = {
+                Column {
+                    Text("المنتج: $product", fontWeight = FontWeight.Bold)
+                    Text("المستهدف السنوي: ${moneyFormat.format(annual)} جنيه")
+                    Text("الأساس: $baselineMode — ${moneyFormat.format(amount)} جنيه")
+                    Text("توزيع الأرباع: $q1% / $q2% / $q3% / $q4%")
+                    Text("هل تؤكد حفظ هذه الإعدادات؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val action = pendingSaveAction
+                    pendingSaveAction = ""
+                    val p = "product_$product:"
+                    prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
+                        .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
+                        .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
+                    hasSaved = true
+                    if (action == "save_next") {
+                        val next = products.firstOrNull { candidate -> !prefs.contains("product_$candidate:amount") && candidate != product }
+                        if (next != null) {
+                            product = next
+                            Toast.makeText(context, "تم الحفظ. أضف مستهدف المنتج التالي: $next", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "تم الحفظ. كل المنتجات الحالية لها مستهدف؛ أضف منتجًا جديدًا أو اختر منتجًا للتعديل.", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(context, "تم حفظ مستهدف $product على الجهاز", Toast.LENGTH_SHORT).show()
+                    }
+                }) { Text("تأكيد الحفظ") }
+            },
+            dismissButton = { TextButton(onClick = { pendingSaveAction = "" }) { Text("إلغاء") } }
+        )
     }
 
     if (showAddProduct) {
