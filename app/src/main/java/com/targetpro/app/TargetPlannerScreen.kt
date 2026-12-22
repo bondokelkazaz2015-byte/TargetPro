@@ -43,18 +43,19 @@ fun TargetPlannerScreen() {
     var q3 by remember { mutableStateOf("25") }
     var q4 by remember { mutableStateOf("35") }
     var hasSaved by remember { mutableStateOf(false) }
+    var statusRefresh by remember { mutableIntStateOf(0) }
     var pendingSaveAction by remember { mutableStateOf("") }
 
     LaunchedEffect(product) {
         val p = "product_$product:"
         hasSaved = prefs.contains(p + "amount")
         baselineMode = prefs.getString(p + "mode", "الربع الأول") ?: "الربع الأول"
-        baselineAmount = prefs.getString(p + "amount", "100000") ?: "100000"
-        baselinePercent = prefs.getString(p + "basePercent", "15") ?: "15"
-        q1 = prefs.getString(p + "q1", "15") ?: "15"
+        baselineAmount = prefs.getString(p + "amount", "") ?: ""
+        baselinePercent = prefs.getString(p + "basePercent", "") ?: ""
+        q1 = prefs.getString(p + "q1", "25") ?: "25"
         q2 = prefs.getString(p + "q2", "25") ?: "25"
         q3 = prefs.getString(p + "q3", "25") ?: "25"
-        q4 = prefs.getString(p + "q4", "35") ?: "35"
+        q4 = prefs.getString(p + "q4", "25") ?: "25"
     }
 
     val amount = baselineAmount.toDoubleOrNull() ?: 0.0
@@ -69,10 +70,29 @@ fun TargetPlannerScreen() {
     val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
     val valid = annual > 0 && amount > 0 && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
     val firstQuarterMonths = if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
+    val savedStatuses = remember(products.toList(), statusRefresh) {
+        products.map { item -> item to prefs.contains("product_$item:amount") }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("إعداد المستهدفات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("حدد نقطة البداية لكل منتج، وسنحسب السنوي والأرباع والشهور تلقائيًا.", modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp)) {
+                Text("حالة تسجيل المستهدفات: ${savedStatuses.count { it.second }} من ${savedStatuses.size}", fontWeight = FontWeight.Bold)
+                savedStatuses.forEach { (item, saved) ->
+                    Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(item, modifier = Modifier.weight(1f))
+                        if (saved) {
+                            Text("✓ تم التسجيل", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        } else {
+                            Text("○ لم يتم التسجيل", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
@@ -148,13 +168,22 @@ fun TargetPlannerScreen() {
                         .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
                         .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
                     hasSaved = true
+                    statusRefresh++
                     if (action == "save_next") {
-                        val next = products.firstOrNull { candidate -> !prefs.contains("product_$candidate:amount") && candidate != product }
+                        val next = products.firstOrNull { candidate -> !prefs.contains("product_$candidate:amount") }
                         if (next != null) {
                             product = next
-                            Toast.makeText(context, "تم الحفظ. أضف مستهدف المنتج التالي: $next", Toast.LENGTH_SHORT).show()
+                            baselineMode = "الربع الأول"
+                            baselineAmount = ""
+                            baselinePercent = ""
+                            q1 = "25"
+                            q2 = "25"
+                            q3 = "25"
+                            q4 = "25"
+                            hasSaved = false
+                            Toast.makeText(context, "تم الحفظ. تم اختيار المنتج التالي غير المسجل: $next", Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(context, "تم الحفظ. كل المنتجات الحالية لها مستهدف؛ أضف منتجًا جديدًا أو اختر منتجًا للتعديل.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "تم تسجيل جميع المنتجات الحالية. أضف منتجًا جديدًا أو اختر منتجًا للتعديل.", Toast.LENGTH_LONG).show()
                         }
                     } else {
                         Toast.makeText(context, "تم حفظ مستهدف $product على الجهاز", Toast.LENGTH_SHORT).show()
@@ -193,6 +222,7 @@ fun TargetPlannerScreen() {
             },
             dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text("إلغاء") } }
         )
+    }
 
     if (confirmAddProduct) {
         val name = pendingProductName.orEmpty()
@@ -204,6 +234,7 @@ fun TargetPlannerScreen() {
                 TextButton(onClick = {
                     products.add(name)
                     prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\\n")).apply()
+                    statusRefresh++
                     product = name
                     confirmAddProduct = false
                     pendingProductName = null
@@ -212,6 +243,5 @@ fun TargetPlannerScreen() {
             },
             dismissButton = { TextButton(onClick = { confirmAddProduct = false; pendingProductName = null }) { Text("إلغاء") } }
         )
-    }
     }
 }
