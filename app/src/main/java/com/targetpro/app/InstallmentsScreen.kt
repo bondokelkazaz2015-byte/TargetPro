@@ -103,6 +103,7 @@ fun InstallmentsScreen() {
     var showAdd by remember { mutableStateOf(false) }
     var partialIndex by remember { mutableIntStateOf(-1) }
     var fullPaymentIndex by remember { mutableIntStateOf(-1) }
+    var editPhoneIndex by remember { mutableIntStateOf(-1) }
     var statusFilter by remember { mutableStateOf("الكل") }
     var loanFilter by remember { mutableStateOf("كل أنواع القروض") }
     var sortOrder by remember { mutableStateOf("الأقدم استحقاقًا") }
@@ -200,6 +201,7 @@ fun InstallmentsScreen() {
                                     Button(onClick = { fullPaymentIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
                                     OutlinedButton(onClick = { partialIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("سداد جزئي") }
                                 }
+                                OutlinedButton(onClick = { editPhoneIndex = indexed.index }, modifier = Modifier.fillMaxWidth()) { Text(if (item.phone.isBlank()) "＋ إضافة رقم الهاتف" else "تعديل رقم الهاتف") }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = {
                                         if (item.phone.isBlank()) {
@@ -238,6 +240,19 @@ fun InstallmentsScreen() {
                 }
             }
         }
+    }
+
+    if (editPhoneIndex >= 0 && editPhoneIndex < entries.size) {
+        val item = entries[editPhoneIndex]
+        EditInstallmentPhoneDialog(item = item, onDismiss = { editPhoneIndex = -1 }, onSave = { phone ->
+            val index = editPhoneIndex
+            if (index in entries.indices) {
+                entries[index] = entries[index].copy(phone = phone)
+                saveInstallments(context, entries)
+                Toast.makeText(context, "تم حفظ رقم الهاتف", Toast.LENGTH_SHORT).show()
+            }
+            editPhoneIndex = -1
+        })
     }
 
     if (fullPaymentIndex >= 0 && fullPaymentIndex < entries.size) {
@@ -457,4 +472,28 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
             dismissButton = { TextButton(onClick = { confirmSave = false }) { Text("رجوع للتعديل") } }
         )
     }
+}
+
+
+@Composable
+private fun EditInstallmentPhoneDialog(item: InstallmentEntry, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var phone by remember(item.customer, item.dueDate, item.number) { mutableStateOf(item.phone) }
+    var error by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("رقم هاتف العميل") },
+        text = {
+            Column {
+                Text(item.customer, fontWeight = FontWeight.Bold)
+                OutlinedTextField(phone, { phone = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم الهاتف مع مفتاح الدولة عند الحاجة") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(onClick = {
+            val digits = phone.filter { it.isDigit() }
+            if (digits.length !in 10..15) error = "أدخل رقم هاتف صحيحًا من 10 إلى 15 رقمًا."
+            else onSave(phone.trim())
+        }) { Text("حفظ الرقم") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
 }
