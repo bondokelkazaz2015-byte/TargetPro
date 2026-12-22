@@ -89,6 +89,7 @@ fun InstallmentsScreen() {
     var selectedMonth by remember { mutableStateOf(YearMonth.now().toString()) }
     var showAdd by remember { mutableStateOf(false) }
     var partialIndex by remember { mutableIntStateOf(-1) }
+    var fullPaymentIndex by remember { mutableIntStateOf(-1) }
     var statusFilter by remember { mutableStateOf("الكل") }
     var loanFilter by remember { mutableStateOf("كل أنواع القروض") }
     var sortOrder by remember { mutableStateOf("الأقدم استحقاقًا") }
@@ -175,11 +176,7 @@ fun InstallmentsScreen() {
                             Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
                                 color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = {
-                                    entries[indexed.index] = item.copy(paid = item.amount, paymentLog = item.paymentLog + "${LocalDate.now()}:سداد كلي;")
-                                    saveInstallments(context, entries)
-                                    Toast.makeText(context, "تم تسجيل السداد بالكامل", Toast.LENGTH_SHORT).show()
-                                }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
+                                Button(onClick = { fullPaymentIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
                                 OutlinedButton(onClick = { partialIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("سداد جزئي") }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,15 +199,51 @@ fun InstallmentsScreen() {
         }
     }
 
+    if (fullPaymentIndex >= 0 && fullPaymentIndex < entries.size) {
+        val item = entries[fullPaymentIndex]
+        AlertDialog(
+            onDismissRequest = { fullPaymentIndex = -1 },
+            title = { Text("تأكيد السداد الكلي") },
+            text = {
+                Column {
+                    Text("اسم العميل: ${item.customer}", fontWeight = FontWeight.Bold)
+                    Text("مبلغ السداد: ${money(item.remaining)} جنيه")
+                    Text("نوع العملية: سداد كلي")
+                    Text("هل تريد تأكيد تسجيل السداد؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val currentIndex = fullPaymentIndex
+                    if (currentIndex in entries.indices) {
+                        val current = entries[currentIndex]
+                        entries[currentIndex] = current.copy(
+                            paid = current.amount,
+                            paymentLog = current.paymentLog + "${LocalDate.now()}:سداد كلي ${money(current.remaining)};"
+                        )
+                        saveInstallments(context, entries)
+                        Toast.makeText(context, "تم تسجيل السداد بالكامل", Toast.LENGTH_SHORT).show()
+                    }
+                    fullPaymentIndex = -1
+                }) { Text("تأكيد السداد") }
+            },
+            dismissButton = { TextButton(onClick = { fullPaymentIndex = -1 }) { Text("إلغاء") } }
+        )
+    }
+
     if (partialIndex >= 0 && partialIndex < entries.size) {
         val item = entries[partialIndex]
         PartialPaymentDialog(item = item, onDismiss = { partialIndex = -1 }, onConfirm = { amount ->
-            val updated = item.copy(paid = (item.paid + amount).coerceAtMost(item.amount),
-                paymentLog = item.paymentLog + "${LocalDate.now()}:${money(amount)};")
-            entries[partialIndex] = updated
-            saveInstallments(context, entries)
+            val currentIndex = partialIndex
+            if (currentIndex in entries.indices) {
+                val current = entries[currentIndex]
+                val updated = current.copy(paid = (current.paid + amount).coerceAtMost(current.amount),
+                    paymentLog = current.paymentLog + "${LocalDate.now()}:${money(amount)};")
+                entries[currentIndex] = updated
+                saveInstallments(context, entries)
+                Toast.makeText(context, if (updated.isPaid) "تم استكمال سداد القسط" else "تم تسجيل السداد الجزئي", Toast.LENGTH_SHORT).show()
+            }
             partialIndex = -1
-            Toast.makeText(context, if (updated.isPaid) "تم استكمال سداد القسط" else "تم تسجيل السداد الجزئي", Toast.LENGTH_SHORT).show()
         })
     }
 
@@ -232,6 +265,7 @@ fun InstallmentsScreen() {
 private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, onConfirm: (Double) -> Unit) {
     var amountText by remember(item) { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
+    var pendingAmount by remember { mutableStateOf<Double?>(null) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("تسجيل سداد جزئي - ${item.customer}") },
@@ -252,12 +286,34 @@ private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, 
                 when {
                     amount == null || amount <= 0 -> error = "أدخل مبلغًا صحيحًا أكبر من صفر."
                     amount > item.remaining + 0.0001 -> error = "المبلغ أكبر من المتبقي على القسط."
-                    else -> onConfirm(amount)
+                    else -> pendingAmount = amount
                 }
-            }) { Text("تأكيد السداد") }
+            }) { Text("متابعة") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+    pendingAmount?.let { amount ->
+        AlertDialog(
+            onDismissRequest = { pendingAmount = null },
+            title = { Text("تأكيد السداد الجزئي") },
+            text = {
+                Column {
+                    Text("اسم العميل: ${item.customer}", fontWeight = FontWeight.Bold)
+                    Text("مبلغ السداد: ${money(amount)} جنيه")
+                    Text("نوع العملية: سداد جزئي")
+                    Text("المتبقي بعد السداد: ${money((item.remaining - amount).coerceAtLeast(0.0))} جنيه")
+                    Text("هل تريد تأكيد تسجيل السداد؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingAmount = null
+                    onConfirm(amount)
+                }) { Text("تأكيد السداد") }
+            },
+            dismissButton = { TextButton(onClick = { pendingAmount = null }) { Text("إلغاء") } }
+        )
+    }
 }
 
 @Composable
