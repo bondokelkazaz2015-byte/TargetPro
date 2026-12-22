@@ -124,6 +124,22 @@ fun TargetPlannerScreen() {
         }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
             Text(if (hasSaved) "حفظ التعديلات" else "حفظ واعتماد المستهدف")
         }
+        OutlinedButton(onClick = {
+            val p = "product_$product:"
+            prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
+                .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
+                .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
+            hasSaved = true
+            val next = products.firstOrNull { candidate -> !prefs.contains("product_$candidate:amount") && candidate != product }
+            if (next != null) {
+                product = next
+                Toast.makeText(context, "تم الحفظ. أضف مستهدف المنتج التالي: $next", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "تم الحفظ. كل المنتجات الحالية لها مستهدف؛ أضف منتجًا جديدًا أو اختر منتجًا للتعديل.", Toast.LENGTH_LONG).show()
+            }
+        }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+            Text("حفظ وإضافة مستهدف منتج آخر")
+        }
         Text("يتم حفظ إعدادات كل منتج بشكل مستقل على هذا الجهاز.", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
     }
 
