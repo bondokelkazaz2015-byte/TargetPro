@@ -32,6 +32,8 @@ fun TargetPlannerScreen() {
     var showAddProduct by remember { mutableStateOf(false) }
     var newProductName by remember { mutableStateOf("") }
     var addProductError by remember { mutableStateOf("") }
+    var pendingProductName by remember { mutableStateOf<String?>(null) }
+    var confirmAddProduct by remember { mutableStateOf(false) }
     var baselineMode by remember { mutableStateOf("الربع الأول") }
     var modeMenu by remember { mutableStateOf(false) }
     var baselineAmount by remember { mutableStateOf("100000") }
@@ -182,16 +184,34 @@ fun TargetPlannerScreen() {
                         name.length > 45 -> addProductError = "اسم المنتج يجب ألا يزيد عن 45 حرفًا."
                         products.any { it.equals(name, ignoreCase = true) } -> addProductError = "هذا المنتج موجود بالفعل."
                         else -> {
-                            products.add(name)
-                            prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\n")).apply()
-                            product = name
+                            pendingProductName = name
+                            confirmAddProduct = true
                             showAddProduct = false
-                            Toast.makeText(context, "تمت إضافة المنتج. اضبط مستهدفه ثم احفظه.", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }) { Text("إضافة") }
             },
             dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text("إلغاء") } }
         )
+
+    if (confirmAddProduct) {
+        val name = pendingProductName.orEmpty()
+        AlertDialog(
+            onDismissRequest = { confirmAddProduct = false; pendingProductName = null },
+            title = { Text("تأكيد إضافة المنتج") },
+            text = { Text("هل تؤكد إضافة المنتج «$name» إلى قائمة المستهدفات؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    products.add(name)
+                    prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\\n")).apply()
+                    product = name
+                    confirmAddProduct = false
+                    pendingProductName = null
+                    Toast.makeText(context, "تمت إضافة المنتج. اضبط مستهدفه ثم احفظه.", Toast.LENGTH_SHORT).show()
+                }) { Text("تأكيد الإضافة") }
+            },
+            dismissButton = { TextButton(onClick = { confirmAddProduct = false; pendingProductName = null }) { Text("إلغاء") } }
+        )
+    }
     }
 }
