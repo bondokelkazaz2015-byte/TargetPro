@@ -1,0 +1,196 @@
+package com.targetpro.app
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.util.UUID
+
+private val loanProducts = listOf("القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة")
+private val directProducts = listOf("الودائع والشهادات", "العملاء الجدد", "بطاقات الائتمان")
+private const val achievementPrefsName = "target_pro_achievements"
+
+private data class AchievementRecord(
+    val id: String,
+    val product: String,
+    val customer: String,
+    val amount: Double,
+    val status: String,
+    val date: String
+)
+
+private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
+    val raw = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).getString("records", "") ?: ""
+    return raw.lineSequence().mapNotNull { line ->
+        val p = line.split("~")
+        if (p.size != 6) null else try {
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5])
+        } catch (_: Exception) { null }
+    }.toList()
+}
+
+private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
+    val raw = records.joinToString("\n") {
+        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date).joinToString("~")
+    }
+    context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
+}
+
+fun achievedAmountForProduct(context: Context, product: String): Double {
+    return loadAchievementRecords(context).filter { it.product == product && (it.status == "تم الصرف" || it.status == "محقق") }.sumOf { it.amount }
+}
+
+@Composable
+fun AchievementsScreen() {
+    val context = LocalContext.current
+    val records = remember { mutableStateListOf<AchievementRecord>().apply { addAll(loadAchievementRecords(context)) } }
+    var showAdd by remember { mutableStateOf(false) }
+    var pendingStatus by remember { mutableStateOf<String?>(null) }
+    var selectedRecord by remember { mutableStateOf<String?>(null) }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("تسجيل الإنجازات والعمليات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("سجّل العملية مرة واحدة، وسيُضاف المحقق تلقائيًا عند استيفاء شروط المنتج.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+        Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("＋ إضافة قرض أو وديعة أو عميل أو بطاقة") }
+        val loanRecords = records.count { it.product in loanProducts }
+        val disbursedLoans = records.filter { it.product in loanProducts && it.status == "تم الصرف" }.sumOf { it.amount }
+        Card(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column { Text("طلبات القروض", style = MaterialTheme.typography.labelMedium); Text("$loanRecords", fontWeight = FontWeight.Bold) }
+                Column { Text("قروض تم صرفها", style = MaterialTheme.typography.labelMedium); Text(englishNumber(disbursedLoans) + " جنيه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        if (records.isEmpty()) {
+            Text("لا توجد عمليات مسجلة حتى الآن.", modifier = Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            LazyColumn(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(records.asReversed(), key = { it.id }) { record ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(record.product, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                Text(record.status, color = if (record.status == "تم الصرف" || record.status == "محقق") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
+                            }
+                            Text(record.customer)
+                            Text(if (record.product == "العملاء الجدد") "عدد العملاء: ${englishNumber(record.amount)}" else if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
+                            Text("التاريخ: ${record.date}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (record.product in loanProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
+                                OutlinedButton(onClick = { selectedRecord = record.id; pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("تسجيل تم الصرف") }
+                            }
+                            if (record.product in loanProducts && record.status != "مرفوض" && record.status != "تم الصرف") {
+                                TextButton(onClick = { selectedRecord = record.id; pendingStatus = "مرفوض" }) { Text("رفض الطلب") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAdd) {
+        AddAchievementDialog(
+            onDismiss = { showAdd = false },
+            onSave = { product, customer, amount, status ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, LocalDate.now().toString())
+                records.add(record)
+                saveAchievementRecords(context, records)
+                Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
+                showAdd = false
+            }
+        )
+    }
+
+    val recordId = selectedRecord
+    val newStatus = pendingStatus
+    if (recordId != null && newStatus != null) {
+        val record = records.firstOrNull { it.id == recordId }
+        if (record != null) AlertDialog(
+            onDismissRequest = { selectedRecord = null; pendingStatus = null },
+            title = { Text(if (newStatus == "تم الصرف") "تأكيد صرف القرض" else "تأكيد رفض الطلب") },
+            text = {
+                Column {
+                    Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
+                    Text("نوع القرض: ${record.product}")
+                    Text("المبلغ: ${englishNumber(record.amount)} جنيه")
+                    Text(if (newStatus == "تم الصرف") "سيُضاف المبلغ للمحقق تلقائيًا على الشاشة الرئيسية." else "لن يُضاف هذا الطلب إلى المحقق.")
+                    Text("هل تؤكد؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val index = records.indexOfFirst { it.id == recordId }
+                    if (index >= 0) {
+                        records[index] = records[index].copy(status = newStatus)
+                        saveAchievementRecords(context, records)
+                        Toast.makeText(context, if (newStatus == "تم الصرف") "تم الصرف وإضافة الإنجاز تلقائيًا" else "تم رفض الطلب", Toast.LENGTH_SHORT).show()
+                    }
+                    selectedRecord = null
+                    pendingStatus = null
+                }) { Text("تأكيد") }
+            },
+            dismissButton = { TextButton(onClick = { selectedRecord = null; pendingStatus = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+@Composable
+private fun AddAchievementDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, Double, String) -> Unit
+) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
+    val customProducts = remember { (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() } }
+    val products = loanProducts + directProducts + customProducts.filter { it !in loanProducts && it !in directProducts }
+    var product by remember { mutableStateOf(loanProducts.first()) }
+    var customer by remember { mutableStateOf("") }
+    var amountText by remember { mutableStateOf("") }
+    var productMenu by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val isLoan = product in loanProducts
+    val isCount = product == "العملاء الجدد" || product == "بطاقات الائتمان"
+    val unit = if (product == "العملاء الجدد") "عدد الحسابات المفتوحة" else if (product == "بطاقات الائتمان") "عدد البطاقات" else "المبلغ بالجنيه"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("إضافة عملية جديدة") },
+        text = {
+            Column(Modifier.heightIn(max = 500.dp)) {
+                Box {
+                    OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
+                    DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
+                        products.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { product = p; productMenu = false; amountText = ""; error = "" }) }
+                    }
+                }
+                OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amountText, { raw ->
+                    val normalized = normalizeDigits(raw)
+                    amountText = if (isCount) normalized.substringBefore('.').filter { it in '0'..'9' } else normalized
+                    error = ""
+                }, label = { Text(unit) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (isLoan) Text("طلب القرض سيظل غير محتسب حتى تغيّر حالته إلى «تم الصرف».", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                else Text("سيُسجل الإنجاز مباشرة بمجرد الحفظ.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val amount = parseLocalizedDouble(amountText)
+                when {
+                    customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
+                    amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
+                    isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
+                    else -> onSave(product, customer.trim(), amount, if (isLoan) "قيد الإجراء" else "محقق")
+                }
+            }) { Text("حفظ العملية") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
+}
