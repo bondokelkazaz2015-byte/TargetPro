@@ -70,7 +70,8 @@ fun TargetPlannerScreen() {
     val percentages = listOf(q1, q2, q3, q4).map { parseLocalizedDouble(it) ?: 0.0 }
     val totalPct = percentages.sum()
     val annualValue = if (countBased) kotlin.math.round(annual) else annual
-    val quarters = percentages.map { val v = annualValue * it / 100.0; if (countBased) kotlin.math.round(v) else v }
+    val rawQuarters = percentages.map { annualValue * it / 100.0 }
+    val quarters = if (countBased) listOf(kotlin.math.round(rawQuarters[0]), kotlin.math.round(rawQuarters[1]), kotlin.math.round(rawQuarters[2]), annualValue - kotlin.math.round(rawQuarters[0]) - kotlin.math.round(rawQuarters[1]) - kotlin.math.round(rawQuarters[2])) else rawQuarters
     val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
     val valid = annual > 0 && amount > 0 && (!countBased || amount % 1.0 == 0.0) && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
     val firstQuarterMonths = if (countBased) { val n = quarters[0].toInt(); if (baselineMode == "الشهر الأول") { val left = (n - amount.toInt()).coerceAtLeast(0); listOf(amount.toInt(), left / 2, left - left / 2).map { it.toDouble() } } else listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
