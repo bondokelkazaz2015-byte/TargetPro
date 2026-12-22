@@ -119,11 +119,11 @@ fun AchievementsScreen() {
     val newStatus = pendingStatus
     if (showDisbursementForm && recordId != null) {
         val record = records.firstOrNull { it.id == recordId }
-        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone ->
+        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone, durationMonths ->
             createDisbursedInstallmentSchedule(context, record.customer, phone, record.product, installmentAmount, cycle, firstDate, count)
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
-                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = count * (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }))
+                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
                 saveAchievementRecords(context, records)
             }
             Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
@@ -242,7 +242,7 @@ private fun AddAchievementDialog(
 private fun DisbursementScheduleDialog(
     record: AchievementRecord,
     onDismiss: () -> Unit,
-    onConfirm: (Double, String, LocalDate, Int, String) -> Unit
+    onConfirm: (Double, String, LocalDate, Int, String, Int) -> Unit
 ) {
     var amountText by remember(record.id) { mutableStateOf(if (record.installmentAmount > 0) record.installmentAmount.toString() else "") }
     var phoneText by remember(record.id) { mutableStateOf("") }
@@ -316,7 +316,7 @@ private fun DisbursementScheduleDialog(
                 (0 until count).forEach { n -> Text("القسط ${n + 1}: ${if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)} — ${englishNumber(amount)} جنيه") }
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
-            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim()) }) { Text("تأكيد الصرف والحفظ") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim(), durationMonths) }) { Text("تأكيد الصرف والحفظ") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("رجوع للتعديل") } }
         )
     }
