@@ -1,0 +1,137 @@
+package com.targetpro.app
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+
+private val fixedProducts = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
+
+@Composable
+fun ProductManagementScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val customProducts = remember(refresh) {
+        prefs.getString("custom_products", "").orEmpty().split("\\n").filter { it.isNotBlank() && it !in fixedProducts }
+    }
+    var showEditor by remember { mutableStateOf(false) }
+    var editingName by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var archiveName by remember { mutableStateOf<String?>(null) }
+
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("إدارة المنتجات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("أضف منتجاتك الخاصة أو عدّل أسماءها. إخفاء المنتج لا يمسح إعدادات مستهدفاته المحفوظة.", modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { editingName = null; name = ""; error = ""; showEditor = true }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("إضافة منتج جديد")
+        }
+        Text("المنتجات الأساسية", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        fixedProducts.forEach { Text("• $it", modifier = Modifier.padding(vertical = 3.dp)) }
+        Text("المنتجات المخصصة", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+        if (customProducts.isEmpty()) Text("لم تضف منتجات مخصصة حتى الآن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(customProducts, key = { it }) { item ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(item, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        IconButton(onClick = { editingName = item; name = item; error = ""; showEditor = true }) {
+                            Icon(Icons.Default.Edit, contentDescription = "تعديل")
+                        }
+                        IconButton(onClick = { archiveName = item }) {
+                            Icon(Icons.Default.Archive, contentDescription = "إخفاء")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showEditor) AlertDialog(
+        onDismissRequest = { showEditor = false },
+        title = { Text(if (editingName == null) "إضافة منتج" else "تعديل اسم المنتج") },
+        text = {
+            Column {
+                OutlinedTextField(value = name, onValueChange = { name = it; error = "" }, label = { Text("اسم المنتج") }, singleLine = true)
+                if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val clean = name.trim()
+                when {
+                    clean.isBlank() -> error = "اكتب اسم المنتج."
+                    clean.length > 45 -> error = "الاسم يجب ألا يزيد عن 45 حرفًا."
+                    clean in fixedProducts -> error = "هذا الاسم مستخدم ضمن المنتجات الأساسية."
+                    customProducts.any { it.equals(clean, true) && it != editingName } -> error = "هذا المنتج موجود بالفعل."
+                    else -> {
+                        val updated = customProducts.toMutableList()
+                        val old = editingName
+                        if (old == null) updated.add(clean) else {
+                            val index = updated.indexOf(old)
+                            if (index >= 0) updated[index] = clean
+                            if (old != clean) migrateProductSettings(prefs, old, clean)
+                        }
+                        prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                        refresh++
+                        showEditor = false
+                        Toast.makeText(context, if (old == null) "تمت إضافة المنتج" else "تم تعديل اسم المنتج", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }) { Text("حفظ") }
+        },
+        dismissButton = { TextButton(onClick = { showEditor = false }) { Text("إلغاء") } }
+    )
+
+    archiveName?.let { item ->
+        AlertDialog(
+            onDismissRequest = { archiveName = null },
+            title = { Text("إخفاء المنتج؟") },
+            text = { Text("سيختفي «$item» من قائمة المنتجات الجديدة، لكن إعدادات المستهدفات المحفوظة لن تُحذف.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updated = customProducts.filterNot { it == item }
+                    prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    refresh++
+                    archiveName = null
+                    Toast.makeText(context, "تم إخفاء المنتج مع الاحتفاظ ببياناته", Toast.LENGTH_SHORT).show()
+                }) { Text("إخفاء") }
+            },
+            dismissButton = { TextButton(onClick = { archiveName = null }) { Text("إلغاء") } }
+        )
+    }
+}
+
+private fun migrateProductSettings(prefs: android.content.SharedPreferences, oldName: String, newName: String) {
+    val oldPrefix = "product_$oldName:"
+    val newPrefix = "product_$newName:"
+    val editor = prefs.edit()
+    prefs.all.filterKeys { it.startsWith(oldPrefix) }.forEach { (key, value) ->
+        val newKey = newPrefix + key.removePrefix(oldPrefix)
+        when (value) {
+            is String -> editor.putString(newKey, value)
+            is Int -> editor.putInt(newKey, value)
+            is Long -> editor.putLong(newKey, value)
+            is Float -> editor.putFloat(newKey, value)
+            is Boolean -> editor.putBoolean(newKey, value)
+            is Set<*> -> editor.putStringSet(newKey, value.filterIsInstance<String>().toSet())
+        }
+        editor.remove(key)
+    }
+    editor.apply()
+}
