@@ -29,7 +29,8 @@ private data class AchievementRecord(
     val installmentAmount: Double = 0.0,
     val installmentCycle: String = "",
     val firstInstallmentDate: String = "",
-    val installmentCount: Int = 0
+    val installmentCount: Int = 0,
+    val loanDurationMonths: Int = 0
 )
 
 private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
@@ -37,14 +38,14 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
         if (p.size < 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0)
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0)
         } catch (_: Exception) { null }
     }.toList()
 }
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString()).joinToString("~")
+        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString()).joinToString("~")
     }
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
@@ -104,8 +105,8 @@ fun AchievementsScreen() {
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
-            onSave = { product, customer, amount, status ->
-                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, LocalDate.now().toString())
+            onSave = { product, customer, amount, status, durationMonths, cycle, installmentAmount ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, LocalDate.now().toString(), installmentAmount, cycle, "", 0, durationMonths)
                 records.add(record)
                 saveAchievementRecords(context, records)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
@@ -164,7 +165,7 @@ fun AchievementsScreen() {
 @Composable
 private fun AddAchievementDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, String) -> Unit
+    onSave: (String, String, Double, String, Int, String, Double) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
@@ -173,6 +174,10 @@ private fun AddAchievementDialog(
     var product by remember { mutableStateOf(loanProducts.first()) }
     var customer by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
+    var durationText by remember { mutableStateOf("12") }
+    var installmentText by remember { mutableStateOf("") }
+    var cycle by remember { mutableStateOf("شهري") }
+    var cycleMenu by remember { mutableStateOf(false) }
     var productMenu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val isLoan = product in loanProducts
@@ -187,7 +192,7 @@ private fun AddAchievementDialog(
                 Box {
                     OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
-                        products.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { product = p; productMenu = false; amountText = ""; error = "" }) }
+                        products.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { product = p; productMenu = false; amountText = ""; durationText = "12"; installmentText = ""; cycle = "شهري"; error = "" }) }
                     }
                 }
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -196,6 +201,19 @@ private fun AddAchievementDialog(
                     amountText = if (isCount) normalized.substringBefore('.').filter { it in '0'..'9' } else normalized
                     error = ""
                 }, label = { Text(unit) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (isLoan) {
+                    OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Box {
+                        OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية القسط: $cycle") }
+                        DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                            listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي", "دفعة واحدة").forEach { option ->
+                                DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false })
+                            }
+                        }
+                    }
+                    OutlinedTextField(installmentText, { installmentText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    Text("سيتم حساب عدد الأقساط تلقائيًا من مدة القرض والدورية.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (requiresApproval) Text(if (product == "بطاقات الائتمان") "طلب البطاقة سيظل غير محتسب حتى تأكيد إصدارها، وقد يتم رفضه." else "طلب القرض سيظل غير محتسب حتى تغيّر حالته إلى «تم الصرف».", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 else Text("سيُسجل الإنجاز مباشرة بمجرد الحفظ.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -208,7 +226,10 @@ private fun AddAchievementDialog(
                     customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
                     amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
-                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق")
+                    isLoan && (parseLocalizedInt(durationText) == null || parseLocalizedInt(durationText) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
+                    isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
+                    isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
+                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0)
                 }
             }) { Text("حفظ العملية") }
         },
