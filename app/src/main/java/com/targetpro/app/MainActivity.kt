@@ -38,6 +38,7 @@ private fun TargetProApp() {
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
     var showProducts by remember { mutableStateOf(false) }
+    var showReports by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -46,10 +47,14 @@ private fun TargetProApp() {
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
+                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
             } }
         }) { padding ->
             when {
+                showReports -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showReports = false }) { Text("رجوع إلى المزيد") }
+                    ReportsIncentivesScreen()
+                }
                 showProducts -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showProducts = false }) { Text("رجوع إلى المزيد") }
                     ProductManagementScreen()
@@ -71,7 +76,10 @@ private fun TargetProApp() {
                     Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
                     }
-                    Text("الأوزان والحوافز والتقارير والنسخ الاحتياطي ستضاف في المراحل التالية.", modifier = Modifier.padding(top = 12.dp))
+                    Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text("التقارير والحوافز")
+                    }
+                    Text("إدارة العملاء والفريق والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
                 }
             }
         }
