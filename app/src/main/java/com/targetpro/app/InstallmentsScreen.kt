@@ -71,6 +71,17 @@ private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) 
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
 }
 
+fun createDisbursedInstallmentSchedule(context: Context, customer: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
+    val entries = loadInstallments(context).toMutableList()
+    val months = cycleMonths(cycle)
+    val generated = (0 until count).map { index ->
+        val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(months * index)
+        InstallmentEntry(customer, "", due, installmentAmount, index + 1, count, loanType = loanType)
+    }
+    entries.addAll(generated)
+    saveInstallments(context, entries)
+}
+
 private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
     return try {
         context.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
