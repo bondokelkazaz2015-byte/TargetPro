@@ -85,10 +85,24 @@ private fun Dashboard(modifier: Modifier = Modifier) {
     val dashboardProducts = remember {
         Products + (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() && it !in Products }
     }
+    val currentQuarter = ((java.time.LocalDate.now().monthValue - 1) / 3) + 1
+    var selectedPeriod by remember { mutableIntStateOf(currentQuarter) }
+    var periodMenu by remember { mutableStateOf(false) }
+    val periodLabel = if (selectedPeriod == 0) "إجمالي السنة" else "الربع $selectedPeriod"
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         item {
-            Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp))
-            Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    OutlinedButton(onClick = { periodMenu = true }) { Text("المحقق: $periodLabel  ▾") }
+                    DropdownMenu(expanded = periodMenu, onDismissRequest = { periodMenu = false }) {
+                        listOf(1, 2, 3, 4, 0).forEach { period ->
+                            DropdownMenuItem(text = { Text(if (period == 0) "إجمالي السنة" else "الربع $period") }, onClick = { selectedPeriod = period; periodMenu = false })
+                        }
+                    }
+                }
+            }
+            Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 12.dp))
+            Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج — $periodLabel ${java.time.LocalDate.now().year}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
         }
         items(dashboardProducts.size) { index ->
             val product = dashboardProducts[index]
@@ -98,11 +112,15 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             val amount = parseLocalizedDouble(prefs.getString(key + "amount", "") ?: "") ?: 0.0
             val mode = prefs.getString(key + "mode", "الربع الأول") ?: "الربع الأول"
             val q1 = parseLocalizedDouble(prefs.getString(key + "q1", "25") ?: "25") ?: 25.0
+            val q2 = parseLocalizedDouble(prefs.getString(key + "q2", "25") ?: "25") ?: 25.0
+            val q3 = parseLocalizedDouble(prefs.getString(key + "q3", "25") ?: "25") ?: 25.0
+            val q4 = parseLocalizedDouble(prefs.getString(key + "q4", "25") ?: "25") ?: 25.0
             val basePercent = parseLocalizedDouble(prefs.getString(key + "basePercent", "") ?: "") ?: 0.0
-            val annual = if (mode == "الشهر الأول" && basePercent > 0) amount * 100.0 / basePercent
-                else if (q1 > 0) amount * 100.0 / q1 else 0.0
-            val target = if (countBased) kotlin.math.round(annual).toInt().toDouble() else annual
-            val achievedValue = achievedAmountForProduct(context, product)
+            val annual = if (mode == "الشهر الأول" && basePercent > 0) amount * 100.0 / basePercent else if (q1 > 0) amount * 100.0 / q1 else 0.0
+            val annualTarget = if (countBased) kotlin.math.round(annual) else annual
+            val quarterPercent = when (selectedPeriod) { 1 -> q1; 2 -> q2; 3 -> q3; 4 -> q4; else -> 100.0 }
+            val target = if (selectedPeriod == 0) annualTarget else annualTarget * quarterPercent / 100.0
+            val achievedValue = achievedAmountForProduct(context, product, selectedPeriod.takeIf { it != 0 })
             val achieved = if (countBased) achievedValue.toInt().coerceAtLeast(0).toDouble() else achievedValue.coerceAtLeast(0.0)
             val ratio = if (target > 0) achieved / target else 0.0
             val percent = if (target > 0) ratio * 100.0 else 0.0
@@ -127,8 +145,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
-                        Box(Modifier.fillMaxWidth(progress).height(8.dp).background(
-                            Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
+                        Box(Modifier.fillMaxWidth(progress).height(8.dp).background(Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
                     }
                     if (expanded) {
                         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -145,13 +162,10 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             Text("المتبقي: ${englishNumber(remaining)} $unit", fontSize = 13.sp)
                             Text("نسبة التحقيق: ${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        if (percent > 100) Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
-                            color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
-                        Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
+                        if (percent > 100) Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉", color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                        Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                     }
-                    Text(if (expanded) "اضغط لإخفاء التفاصيل" else "اضغط لعرض التفاصيل", fontSize = 10.sp,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 5.dp))
+                    Text(if (expanded) "اضغط لإخفاء التفاصيل" else "اضغط لعرض التفاصيل", fontSize = 10.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 5.dp))
                 }
             }
         }
