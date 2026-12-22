@@ -123,7 +123,7 @@ fun AchievementsScreen() {
             createDisbursedInstallmentSchedule(context, record.customer, phone, record.product, installmentAmount, cycle, firstDate, count)
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
-                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count)
+                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = count * (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }))
                 saveAchievementRecords(context, records)
             }
             Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
@@ -244,12 +244,15 @@ private fun DisbursementScheduleDialog(
     onDismiss: () -> Unit,
     onConfirm: (Double, String, LocalDate, Int, String) -> Unit
 ) {
-    var amountText by remember(record.id) { mutableStateOf("") }
+    var amountText by remember(record.id) { mutableStateOf(if (record.installmentAmount > 0) record.installmentAmount.toString() else "") }
     var phoneText by remember(record.id) { mutableStateOf("") }
-    var cycle by remember(record.id) { mutableStateOf("شهري") }
+    var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
+    var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.ifBlank { "شهري" }) }
     var cycleMenu by remember { mutableStateOf(false) }
     var firstDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
-    var countText by remember(record.id) { mutableStateOf("12") }
+    val durationMonths = parseLocalizedInt(durationText) ?: 0
+    val monthsPerInstallment = when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }
+    val count = if (cycle == "دفعة واحدة") 1 else if (durationMonths > 0) durationMonths / monthsPerInstallment else 0
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     AlertDialog(
@@ -261,17 +264,18 @@ private fun DisbursementScheduleDialog(
                 Text("نوع القرض: ${record.product}")
                 Text("مبلغ القرض المصروف: ${englishNumber(record.amount)} جنيه")
                 OutlinedTextField(phoneText, { phoneText = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم هاتف العميل للاتصال والواتساب") }, singleLine = true)
+                OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true)
                 OutlinedTextField(amountText, { amountText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
                     DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
                         listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي", "دفعة واحدة").forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; if (option == "دفعة واحدة") countText = "1"; cycleMenu = false })
+                            DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false })
                         }
                     }
                 }
                 OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ بداية أول قسط (YYYY-MM-DD)") }, singleLine = true)
-                if (cycle != "دفعة واحدة") OutlinedTextField(countText, { countText = normalizeDigits(it); error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
+                Text("عدد الأقساط المحسوب تلقائيًا: ${if (count > 0) count else "—"}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -279,12 +283,13 @@ private fun DisbursementScheduleDialog(
             TextButton(onClick = {
                 val amount = parseLocalizedDouble(amountText)
                 val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { null }
-                val count = if (cycle == "دفعة واحدة") 1 else parseLocalizedInt(countText)
                 when {
                     phoneText.filter { it.isDigit() }.length !in 10..15 -> error = "أدخل رقم هاتف صحيحًا للاتصال والواتساب."
+                    durationMonths !in 1..600 -> error = "أدخل مدة صحيحة من شهر إلى 600 شهر."
+                    cycle != "دفعة واحدة" && durationMonths % monthsPerInstallment != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط."
                     amount == null || amount <= 0 -> error = "أدخل مبلغ القسط صحيحًا."
                     date == null -> error = "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
-                    count == null || count !in 1..600 -> error = "عدد الأقساط من 1 إلى 600."
+                    count !in 1..600 -> error = "عدد الأقساط غير صحيح."
                     else -> confirm = true
                 }
             }) { Text("مراجعة وتأكيد") }
@@ -294,7 +299,7 @@ private fun DisbursementScheduleDialog(
     if (confirm) {
         val amount = parseLocalizedDouble(amountText) ?: 0.0
         val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { LocalDate.now() }
-        val count = if (cycle == "دفعة واحدة") 1 else (parseLocalizedInt(countText) ?: 1)
+        val count = if (cycle == "دفعة واحدة") 1 else durationMonths / monthsPerInstallment
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأكيد بيانات صرف القرض") },
@@ -302,11 +307,13 @@ private fun DisbursementScheduleDialog(
                 Text("العميل: ${record.customer}")
                 Text("مبلغ القرض: ${englishNumber(record.amount)} جنيه")
                 Text("رقم الهاتف: ${phoneText.ifBlank { "لم يُسجل" }}")
+                Text("مدة القرض: $durationMonths شهر")
                 Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
                 Text("الدورية: $cycle")
                 Text("بداية أول قسط: $date")
                 Text("عدد الأقساط: $count")
                 Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
+                (0 until count).forEach { n -> Text("القسط ${n + 1}: ${if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)} — ${englishNumber(amount)} جنيه") }
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
             confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim()) }) { Text("تأكيد الصرف والحفظ") } },
