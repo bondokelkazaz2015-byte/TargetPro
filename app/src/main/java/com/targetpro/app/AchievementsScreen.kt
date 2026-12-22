@@ -15,7 +15,8 @@ import java.time.LocalDate
 import java.util.UUID
 
 private val loanProducts = listOf("القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة")
-private val directProducts = listOf("الودائع والشهادات", "العملاء الجدد", "بطاقات الائتمان")
+private val directProducts = listOf("الودائع والشهادات", "العملاء الجدد")
+private val approvalProducts = loanProducts + "بطاقات الائتمان"
 private const val achievementPrefsName = "target_pro_achievements"
 
 private data class AchievementRecord(
@@ -82,11 +83,11 @@ fun AchievementsScreen() {
                             Text(record.customer)
                             Text(if (record.product == "العملاء الجدد") "عدد العملاء: ${englishNumber(record.amount)}" else if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
                             Text("التاريخ: ${record.date}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (record.product in loanProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
-                                OutlinedButton(onClick = { selectedRecord = record.id; pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("تسجيل تم الصرف") }
+                            if (record.product in approvalProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
+                                OutlinedButton(onClick = { selectedRecord = record.id; pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(if (record.product == "بطاقات الائتمان") "تأكيد إصدار البطاقة" else "تسجيل تم الصرف") }
                             }
-                            if (record.product in loanProducts && record.status != "مرفوض" && record.status != "تم الصرف") {
-                                TextButton(onClick = { selectedRecord = record.id; pendingStatus = "مرفوض" }) { Text("رفض الطلب") }
+                            if (record.product in approvalProducts && record.status != "مرفوض" && record.status != "تم الصرف") {
+                                TextButton(onClick = { selectedRecord = record.id; pendingStatus = "مرفوض" }) { Text(if (record.product == "بطاقات الائتمان") "رفض البطاقة" else "رفض الطلب") }
                             }
                         }
                     }
@@ -102,7 +103,7 @@ fun AchievementsScreen() {
                 val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, LocalDate.now().toString())
                 records.add(record)
                 saveAchievementRecords(context, records)
-                Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
                 showAdd = false
             }
         )
@@ -114,13 +115,13 @@ fun AchievementsScreen() {
         val record = records.firstOrNull { it.id == recordId }
         if (record != null) AlertDialog(
             onDismissRequest = { selectedRecord = null; pendingStatus = null },
-            title = { Text(if (newStatus == "تم الصرف") "تأكيد صرف القرض" else "تأكيد رفض الطلب") },
+            title = { Text(when { record.product == "بطاقات الائتمان" && newStatus == "تم الصرف" -> "تأكيد إصدار بطاقة الائتمان"; record.product == "بطاقات الائتمان" -> "تأكيد رفض البطاقة"; newStatus == "تم الصرف" -> "تأكيد صرف القرض"; else -> "تأكيد رفض الطلب" }) },
             text = {
                 Column {
                     Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
-                    Text("نوع القرض: ${record.product}")
-                    Text("المبلغ: ${englishNumber(record.amount)} جنيه")
-                    Text(if (newStatus == "تم الصرف") "سيُضاف المبلغ للمحقق تلقائيًا على الشاشة الرئيسية." else "لن يُضاف هذا الطلب إلى المحقق.")
+                    Text(if (record.product == "بطاقات الائتمان") "المنتج: ${record.product}" else "نوع القرض: ${record.product}")
+                    Text(if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
+                    Text(if (newStatus == "تم الصرف") { if (record.product == "بطاقات الائتمان") "سيُضاف عدد البطاقات للمحقق تلقائيًا بعد تأكيد الإصدار." else "سيُضاف المبلغ للمحقق تلقائيًا على الشاشة الرئيسية." } else "لن يُضاف هذا الطلب إلى المحقق.")
                     Text("هل تؤكد؟", modifier = Modifier.padding(top = 8.dp))
                 }
             },
@@ -156,6 +157,7 @@ private fun AddAchievementDialog(
     var productMenu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val isLoan = product in loanProducts
+    val requiresApproval = product in approvalProducts
     val isCount = product == "العملاء الجدد" || product == "بطاقات الائتمان"
     val unit = if (product == "العملاء الجدد") "عدد الحسابات المفتوحة" else if (product == "بطاقات الائتمان") "عدد البطاقات" else "المبلغ بالجنيه"
     AlertDialog(
@@ -175,7 +177,7 @@ private fun AddAchievementDialog(
                     amountText = if (isCount) normalized.substringBefore('.').filter { it in '0'..'9' } else normalized
                     error = ""
                 }, label = { Text(unit) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                if (isLoan) Text("طلب القرض سيظل غير محتسب حتى تغيّر حالته إلى «تم الصرف».", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
+                if (requiresApproval) Text(if (product == "بطاقات الائتمان") "طلب البطاقة سيظل غير محتسب حتى تأكيد إصدارها، وقد يتم رفضه." else "طلب القرض سيظل غير محتسب حتى تغيّر حالته إلى «تم الصرف».", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 else Text("سيُسجل الإنجاز مباشرة بمجرد الحفظ.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
@@ -187,7 +189,7 @@ private fun AddAchievementDialog(
                     customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
                     amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
-                    else -> onSave(product, customer.trim(), amount, if (isLoan) "قيد الإجراء" else "محقق")
+                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق")
                 }
             }) { Text("حفظ العملية") }
         },
