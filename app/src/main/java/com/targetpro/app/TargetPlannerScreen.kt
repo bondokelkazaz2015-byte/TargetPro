@@ -15,14 +15,23 @@ import androidx.compose.ui.text.font.FontWeight
 import java.text.DecimalFormat
 
 private val moneyFormat = DecimalFormat("#,##0.##")
+private val builtInProducts = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
 
 @Composable
 fun TargetPlannerScreen() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
-    val products = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
-    var product by remember { mutableStateOf(products[0]) }
+    val products = remember {
+        mutableStateListOf<String>().apply {
+            addAll(builtInProducts)
+            addAll(prefs.getString("custom_products", "")!!.split("\n").filter { it.isNotBlank() && it !in builtInProducts })
+        }
+    }
+    var product by remember { mutableStateOf(products.first()) }
     var productMenu by remember { mutableStateOf(false) }
+    var showAddProduct by remember { mutableStateOf(false) }
+    var newProductName by remember { mutableStateOf("") }
+    var addProductError by remember { mutableStateOf("") }
     var baselineMode by remember { mutableStateOf("الربع الأول") }
     var modeMenu by remember { mutableStateOf(false) }
     var baselineAmount by remember { mutableStateOf("100000") }
@@ -55,21 +64,22 @@ fun TargetPlannerScreen() {
     val totalPct = percentages.sum()
     val quarters = percentages.map { annual * it / 100.0 }
     val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
-    val valid = annual > 0 && amount > 0 && percentages.all { it >= 0 } &&
-        kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
-    val firstQuarterMonths = if (baselineMode == "الشهر الأول") {
-        listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0)
-    } else List(3) { quarters[0] / 3.0 }
+    val valid = annual > 0 && amount > 0 && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
+    val firstQuarterMonths = if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text("إعداد المستهدفات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
         Text("حدد نقطة البداية لكل منتج، وسنحسب السنوي والأرباع والشهور تلقائيًا.", modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box {
-            OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
-            DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
-                products.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { product = item; productMenu = false }) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
+                DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
+                    products.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { product = item; productMenu = false }) }
+                }
             }
+            OutlinedButton(onClick = { newProductName = ""; addProductError = ""; showAddProduct = true }) { Text("＋ إضافة منتج") }
         }
+        if (product !in builtInProducts) Text("منتج مخصص — إعداداته مستقلة عن باقي المنتجات", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         if (hasSaved) Text("يوجد مستهدف محفوظ لهذا المنتج", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         Spacer(Modifier.height(10.dp))
         Box {
@@ -115,5 +125,37 @@ fun TargetPlannerScreen() {
             Text(if (hasSaved) "حفظ التعديلات" else "حفظ واعتماد المستهدف")
         }
         Text("يتم حفظ إعدادات كل منتج بشكل مستقل على هذا الجهاز.", modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+    }
+
+    if (showAddProduct) {
+        AlertDialog(
+            onDismissRequest = { showAddProduct = false },
+            title = { Text("إضافة منتج جديد") },
+            text = {
+                Column {
+                    OutlinedTextField(value = newProductName, onValueChange = { newProductName = it; addProductError = "" }, label = { Text("اسم المنتج") }, singleLine = true)
+                    if (addProductError.isNotBlank()) Text(addProductError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                    Text("سيظهر المنتج في قائمة المستهدفات، ويمكن إعداد مستهدف مستقل له.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newProductName.trim()
+                    when {
+                        name.isBlank() -> addProductError = "اكتب اسم المنتج أولًا."
+                        name.length > 45 -> addProductError = "اسم المنتج يجب ألا يزيد عن 45 حرفًا."
+                        products.any { it.equals(name, ignoreCase = true) } -> addProductError = "هذا المنتج موجود بالفعل."
+                        else -> {
+                            products.add(name)
+                            prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\n")).apply()
+                            product = name
+                            showAddProduct = false
+                            Toast.makeText(context, "تمت إضافة المنتج. اضبط مستهدفه ثم احفظه.", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("إضافة") }
+            },
+            dismissButton = { TextButton(onClick = { showAddProduct = false }) { Text("إلغاء") } }
+        )
     }
 }
