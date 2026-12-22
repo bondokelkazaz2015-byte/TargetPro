@@ -1,0 +1,84 @@
+package com.targetpro.app
+
+import android.content.Context
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+
+private val reportProducts=listOf("العملاء الجدد","القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان")
+private val incentiveGroups=listOf("الودائع والشهادات","القروض المضمونة","القروض غير المضمونة","القروض الزراعية","القروض متناهية الصغر","بطاقات الائتمان")
+private fun reportRows(c:Context):List<List<String>>{
+ val p=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
+ val products=reportProducts+(p.getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()&&it !in reportProducts})
+ return products.map{product->
+  val key="product_$product:"
+  val amount=parseLocalizedDouble(p.getString(key+"amount","").orEmpty())?:0.0
+  val mode=p.getString(key+"mode","الربع الأول")?:"الربع الأول"
+  val q1=parseLocalizedDouble(p.getString(key+"q1","25").orEmpty())?:25.0
+  val bp=parseLocalizedDouble(p.getString(key+"basePercent","").orEmpty())?:0.0
+  val annual=if(mode=="الشهر الأول"&&bp>0)amount*100/bp else if(q1>0)amount*100/q1 else 0.0
+  val target=if(product=="العملاء الجدد"||product=="بطاقات الائتمان")kotlin.math.round(annual) else annual
+  val achieved=achievedAmountForProduct(c,product)
+  listOf(product,target.toString(),achieved.toString(),(target-achieved).coerceAtLeast(0.0).toString(),if(target>0)String.format(java.util.Locale.US,"%.1f",achieved*100/target) else "0")
+ }
+}
+private fun csvText(c:Context):String{
+ val rows=reportRows(c)
+ return (listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows).joinToString("\n"){row->row.joinToString(","){v->"\""+v.replace("\"","\"\"")+"\""}}
+}
+private fun writePdf(c:Context,uri:Uri){
+ val doc=PdfDocument();val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());val paint=Paint().apply{textSize=15f;isAntiAlias=true}
+ var y=48f;page.canvas.drawText("Target Pro - Annual Performance Report",32f,y,paint);y+=32
+ page.canvas.drawText("Date: ${LocalDate.now()}",32f,y,paint);y+=30
+ page.canvas.drawText("Product | Target | Achieved | Remaining | %",32f,y,paint);y+=26
+ reportRows(c).forEach{row->
+  if(y>800)return@forEach
+  val line="${row[0]} | ${row[1].take(9)} | ${row[2].take(9)} | ${row[3].take(9)} | ${row[4]}%"
+  page.canvas.drawText(line.take(95),32f,y,paint);y+=23
+ }
+ doc.finishPage(page)
+ c.contentResolver.openOutputStream(uri)?.use{doc.writeTo(it)}
+ doc.close()
+}
+@Composable fun ReportsIncentivesScreen(){
+ val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
+ var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};var rate by remember(group){mutableStateOf(prefs.getString("rate_$group","0").orEmpty())};var menu by remember{mutableStateOf(false)}
+ val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
+ val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
+ val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
+  Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text("تصدير ملخص الأداء السنوي وضبط نسب الحوافز لكل نشاط.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+  Text("تصدير التقارير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
+  Button(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel (CSV)")}
+  OutlinedButton(onClick={pdfLauncher.launch("TargetPro-Report.pdf")},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
+  Text("يشمل التقرير المستهدف السنوي والمحقق والمتبقي ونسبة الإنجاز لكل منتج.",style=MaterialTheme.typography.bodySmall)
+  HorizontalDivider(Modifier.padding(vertical=18.dp))
+  Text("إعداد نسب الحوافز",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){incentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rate_$g","0").orEmpty();menu=false})}}}
+  OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text("نسبة الحافز (%)")},modifier=Modifier.fillMaxWidth())
+  Button(onClick={val r=parseLocalizedDouble(rate);if(r==null||r<0)Toast.makeText(c,"أدخل نسبة صحيحة",Toast.LENGTH_SHORT).show()else{prefs.edit().putString("rate_$group",r.toString()).apply();Toast.makeText(c,"تم حفظ نسبة $group",Toast.LENGTH_SHORT).show()}},Modifier.fillMaxWidth()){Text("حفظ نسبة الحافز")}
+  HorizontalDivider(Modifier.padding(vertical=18.dp))
+  Text("محاكي الحوافز",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+  OutlinedTextField(amount,{amount=normalizeDigits(it)},label={Text("قيمة المحقق بالجنيه")},modifier=Modifier.fillMaxWidth())
+  Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
+   Text("الحافز المتوقع",style=MaterialTheme.typography.labelLarge)
+   Text("${englishNumber((principal*rateValue/100).coerceAtLeast(0.0))} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+   Text("على أساس نسبة ${rateValue}% من ${englishNumber(principal)} جنيه.")
+  }}
+  Text("المحاكي تقديري، ويعتمد على النسب التي تدخلها يدويًا؛ لا يمثل لائحة حوافز رسمية.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
+ }
+}
