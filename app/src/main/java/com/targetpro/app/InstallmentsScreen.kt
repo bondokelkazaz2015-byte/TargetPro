@@ -29,7 +29,8 @@ private data class InstallmentEntry(
     val number: Int,
     val total: Int,
     val paid: Double = 0.0,
-    val paymentLog: String = ""
+    val paymentLog: String = "",
+    val loanType: String = "غير محدد"
 ) {
     val remaining: Double get() = (amount - paid).coerceAtLeast(0.0)
     val isPaid: Boolean get() = remaining < 0.005
@@ -54,7 +55,8 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
             InstallmentEntry(
                 p[0], p[1], LocalDate.parse(p[2]), p[3].toDouble(), p[4].toInt(), p[5].toInt(),
                 if (p.size >= 7) p[6].toDoubleOrNull() ?: 0.0 else 0.0,
-                if (p.size >= 8) p[7] else ""
+                if (p.size >= 8) p[7] else "",
+                if (p.size >= 9) p[8] else "غير محدد"
             )
         } catch (_: Exception) { null }
     }
@@ -62,7 +64,7 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
 
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) {
     val raw = entries.joinToString("\n") {
-        "${it.customer.replace("~", " ")}~${it.phone.replace("~", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\n", " ")}"
+        "${it.customer.replace("~", " ")}~${it.phone.replace("~", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\n", " ")}~${it.loanType.replace("~", " ")}"
     }
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
 }
@@ -87,18 +89,66 @@ fun InstallmentsScreen() {
     var selectedMonth by remember { mutableStateOf(YearMonth.now().toString()) }
     var showAdd by remember { mutableStateOf(false) }
     var partialIndex by remember { mutableIntStateOf(-1) }
+    var statusFilter by remember { mutableStateOf("الكل") }
+    var loanFilter by remember { mutableStateOf("كل أنواع القروض") }
+    var sortOrder by remember { mutableStateOf("الأقدم استحقاقًا") }
+    var statusMenu by remember { mutableStateOf(false) }
+    var loanMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     val month = try { YearMonth.parse(selectedMonth) } catch (_: Exception) { YearMonth.now() }
     // Paid installments remain in local history, but disappear from the active follow-up list.
-    val visible = entries.withIndex().filter { YearMonth.from(it.value.dueDate) == month && !it.value.isPaid }.sortedBy { it.value.dueDate }
+    val visible = entries.withIndex().filter { indexed ->
+        val item = indexed.value
+        YearMonth.from(item.dueDate) == month &&
+            when (statusFilter) {
+                "لم يتم السداد" -> item.paid <= 0.004
+                "تم السداد جزئيًا" -> item.paid > 0.004 && !item.isPaid
+                "تم السداد كليًا" -> item.isPaid
+                else -> !item.isPaid
+            } &&
+            (loanFilter == "كل أنواع القروض" || item.loanType == loanFilter)
+    }.let { list ->
+        when (sortOrder) {
+            "أكبر مبلغ متبقٍ" -> list.sortedByDescending { it.value.remaining }
+            "نوع القرض" -> list.sortedWith(compareBy<IndexedValue<InstallmentEntry>> { it.value.loanType }.thenBy { it.value.dueDate })
+            else -> list.sortedBy { it.value.dueDate }
+        }
+    }
     val overdueCount = visible.count { it.value.dueDate.isBefore(today) }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("تظهر هنا الأقساط التي ما زال عليها مبالغ فقط.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+        Text("استخدم الفلاتر لعرض الأقساط النشطة أو المسددة بالكامل.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
         OutlinedTextField(selectedMonth, { selectedMonth = it }, label = { Text("الشهر (YYYY-MM)") }, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(statusFilter) }
+                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                    listOf("الكل", "لم يتم السداد", "تم السداد جزئيًا", "تم السداد كليًا").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { statusFilter = option; statusMenu = false })
+                    }
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(loanFilter) }
+                DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
+                    (listOf("كل أنواع القروض") + entries.map { it.loanType }.distinct().sorted()).forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { loanFilter = option; loanMenu = false })
+                    }
+                }
+            }
+        }
+        Box(Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("ترتيب: $sortOrder") }
+            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                listOf("الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = { sortOrder = option; sortMenu = false })
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("الأقساط المتبقية: ${visible.size}", fontWeight = FontWeight.SemiBold)
+            Text("النتائج: ${visible.size}", fontWeight = FontWeight.SemiBold)
             Text("المتأخر: $overdueCount", color = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         }
         Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ إضافة عميل / جدول أقساط") }
@@ -117,6 +167,7 @@ fun InstallmentsScreen() {
                             }
                             Text("الهاتف: ${item.phone}")
                             Text("الاستحقاق: ${item.dueDate.format(installmentDateFormat)}")
+                            Text("نوع القرض: ${item.loanType}")
                             Text("القسط ${item.number} من ${item.total}")
                             Text("مبلغ القسط: ${money(item.amount)} جنيه")
                             Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
@@ -164,10 +215,10 @@ fun InstallmentsScreen() {
     }
 
     if (showAdd) {
-        AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, amount, cycle, firstDate, count ->
+        AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, loanType, amount, cycle, firstDate, count ->
             val generated = (0 until count).map { index ->
                 val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(cycleMonths(cycle) * index)
-                InstallmentEntry(customer, phone, due, amount, index + 1, count)
+                InstallmentEntry(customer, phone, due, amount, index + 1, count, loanType = loanType)
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
@@ -210,10 +261,12 @@ private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, 
 }
 
 @Composable
-private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String, String, Double, String, LocalDate, Int) -> Unit) {
+private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String, String, String, Double, String, LocalDate, Int) -> Unit) {
     val context = LocalContext.current
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var loanType by remember { mutableStateOf("القروض الزراعية") }
+    var loanMenu by remember { mutableStateOf(false) }
     var amount by remember { mutableStateOf("") }
     var cycle by remember { mutableStateOf("شهري") }
     var cycleMenu by remember { mutableStateOf(false) }
@@ -240,6 +293,14 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text("اسم العميل") }, singleLine = true)
                 OutlinedTextField(phone, { phone = it; error = "" }, label = { Text("رقم الهاتف") }, singleLine = true)
                 TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }) { Text("اختيار رقم من جهات الاتصال") }
+                Box {
+                    OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("نوع القرض: $loanType") }
+                    DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
+                        listOf("القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع", "بطاقات الائتمان", "أخرى").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { loanType = option; loanMenu = false })
+                        }
+                    }
+                }
                 OutlinedTextField(amount, { amount = it; error = "" }, label = { Text("مبلغ كل قسط (جنيه)") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية القسط: $cycle") }
@@ -264,7 +325,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                     parsedAmount == null || parsedAmount <= 0 -> error = "أدخل مبلغ قسط صحيحًا."
                     parsedDate == null -> error = "اكتب التاريخ بصيغة YYYY-MM-DD."
                     parsedCount == null || parsedCount !in 1..600 -> error = "عدد الأقساط يجب أن يكون من 1 إلى 600."
-                    else -> onSave(customer.trim(), phone.trim(), parsedAmount, cycle, parsedDate, parsedCount)
+                    else -> onSave(customer.trim(), phone.trim(), loanType, parsedAmount, cycle, parsedDate, parsedCount)
                 }
             }) { Text("حفظ وإنشاء الأقساط") }
         },
