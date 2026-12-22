@@ -38,7 +38,8 @@ private fun TargetProApp() {
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
     var showProducts by remember { mutableStateOf(false) }
-    var showReports by remember { mutableStateOf(false) }\n    var showTasks by remember { mutableStateOf(false) }
+    var showReports by remember { mutableStateOf(false) }
+    var showTasks by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -51,7 +52,11 @@ private fun TargetProApp() {
             } }
         }) { padding ->
             when {
-                showTasks -> Column(Modifier.padding(padding)) {\n                    TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }\n                    TasksScreen()\n                }\n                showReports -> Column(Modifier.padding(padding)) {
+                showTasks -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }
+                    TasksScreen()
+                }
+                showReports -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showReports = false }) { Text("رجوع إلى المزيد") }
                     ReportsIncentivesScreen()
                 }
@@ -91,7 +96,8 @@ private fun Dashboard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
     val dashboardProducts = remember {
-        Products + (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() && it !in Products }
+        Products + (prefs.getString("custom_products", "") ?: "").split("
+").filter { it.isNotBlank() && it !in Products }
     }
     val currentQuarter = ((java.time.LocalDate.now().monthValue - 1) / 3) + 1
     var selectedPeriod by remember { mutableIntStateOf(currentQuarter) }
