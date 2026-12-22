@@ -226,7 +226,7 @@ private fun AddAchievementDialog(
                     customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
                     amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
-                    isLoan && (parseLocalizedInt(durationText) == null || parseLocalizedInt(durationText) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
+                    isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
                     isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
                     else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0)
