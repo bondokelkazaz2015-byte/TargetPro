@@ -95,8 +95,11 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             val countBased = product == "العملاء الجدد" || product == "بطاقات الائتمان"
             val unit = when (product) { "العملاء الجدد" -> "عميل"; "بطاقات الائتمان" -> "بطاقة"; else -> "جنيه" }
             val amount = parseLocalizedDouble(prefs.getString(key + "amount", "") ?: "") ?: 0.0
+            val mode = prefs.getString(key + "mode", "الربع الأول") ?: "الربع الأول"
             val q1 = parseLocalizedDouble(prefs.getString(key + "q1", "25") ?: "25") ?: 25.0
-            val annual = if (q1 > 0) amount * 100.0 / q1 else 0.0
+            val basePercent = parseLocalizedDouble(prefs.getString(key + "basePercent", "") ?: "") ?: 0.0
+            val annual = if (mode == "الشهر الأول" && basePercent > 0) amount * 100.0 / basePercent
+                else if (q1 > 0) amount * 100.0 / q1 else 0.0
             val target = if (countBased) kotlin.math.round(annual).toInt().toDouble() else annual
             var achievedText by remember(product) { mutableStateOf(prefs.getString("achieved_$product", "0") ?: "0") }
             val achievedValue = parseLocalizedDouble(achievedText) ?: 0.0
