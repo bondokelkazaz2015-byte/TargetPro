@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -160,37 +161,47 @@ fun InstallmentsScreen() {
                 items(visible, key = { it.index }) { indexed ->
                     val item = indexed.value
                     val late = if (item.dueDate.isBefore(today)) ChronoUnit.DAYS.between(item.dueDate, today).toInt() else 0
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(item.customer, fontWeight = FontWeight.Bold)
-                                Text("${money(item.remaining)} جنيه متبقي", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    var expanded by remember(item.customer, item.dueDate, item.number) { mutableStateOf(false) }
+                    Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.customer, fontWeight = FontWeight.Bold)
+                                    Text("القسط: \${money(item.amount)} جنيه", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                    Text("\${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                    Text(item.dueDate.format(installmentDateFormat), style = MaterialTheme.typography.bodySmall)
+                                }
                             }
-                            Text("الهاتف: ${item.phone}")
-                            Text("الاستحقاق: ${item.dueDate.format(installmentDateFormat)}")
-                            Text("نوع القرض: ${item.loanType}")
-                            Text("القسط ${item.number} من ${item.total}")
-                            Text("مبلغ القسط: ${money(item.amount)} جنيه")
-                            Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
-                            Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
-                            Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
-                                color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { fullPaymentIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
-                                OutlinedButton(onClick = { partialIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("سداد جزئي") }
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = {
-                                    if (item.phone.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${item.phone}")))
-                                }, modifier = Modifier.weight(1f)) { Text("اتصال") }
-                                OutlinedButton(onClick = {
-                                    val digits = item.phone.filter { it.isDigit() }.let { if (it.startsWith("00")) it.drop(2) else it }
-                                    if (digits.isNotBlank()) {
-                                        val international = if (digits.startsWith("0")) "2" + digits else digits
-                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
-                                        try { context.startActivity(intent) } catch (_: Exception) { Toast.makeText(context, "واتساب غير متاح على الجهاز", Toast.LENGTH_SHORT).show() }
-                                    }
-                                }, modifier = Modifier.weight(1f)) { Text("واتساب") }
+                            if (expanded) {
+                                HorizontalDivider(Modifier.padding(vertical = 7.dp))
+                                Text("الهاتف: \${item.phone}")
+                                Text("نوع القرض: \${item.loanType}")
+                                Text("القسط \${item.number} من \${item.total}")
+                                Text("المسدد: \${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
+                                Text("المتبقي: \${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
+                                Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
+                                    color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { fullPaymentIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
+                                    OutlinedButton(onClick = { partialIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("سداد جزئي") }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = {
+                                        if (item.phone.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:\${item.phone}")))
+                                    }, modifier = Modifier.weight(1f)) { Text("اتصال") }
+                                    OutlinedButton(onClick = {
+                                        val digits = item.phone.filter { it.isDigit() }.let { if (it.startsWith("00")) it.drop(2) else it }
+                                        if (digits.isNotBlank()) {
+                                            val international = if (digits.startsWith("0")) "2" + digits else digits
+                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
+                                            try { context.startActivity(intent) } catch (_: Exception) { Toast.makeText(context, "واتساب غير متاح على الجهاز", Toast.LENGTH_SHORT).show() }
+                                        }
+                                    }, modifier = Modifier.weight(1f)) { Text("واتساب") }
+                                }
+                            } else {
+                                Text("اضغط لعرض التفاصيل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -275,14 +286,14 @@ private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, 
                 Text("المسدد سابقًا: ${money(item.paid)} جنيه")
                 Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
                 OutlinedTextField(amountText, { amountText = it; error = "" }, label = { Text("مبلغ السداد الحالي") }, singleLine = true)
-                val newAmount = amountText.toDoubleOrNull()
+                val newAmount = parseLocalizedDouble(amountText)
                 if (newAmount != null && newAmount > 0) Text("المتبقي بعد السداد: ${money((item.remaining - newAmount).coerceAtLeast(0.0))} جنيه")
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val amount = amountText.toDoubleOrNull()
+                val amount = parseLocalizedDouble(amountText)
                 when {
                     amount == null || amount <= 0 -> error = "أدخل مبلغًا صحيحًا أكبر من صفر."
                     amount > item.remaining + 0.0001 -> error = "المبلغ أكبر من المتبقي على القسط."
@@ -348,7 +359,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
         text = {
             Column(Modifier.heightIn(max = 520.dp)) {
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text("اسم العميل") }, singleLine = true)
-                OutlinedTextField(phone, { phone = it; error = "" }, label = { Text("رقم الهاتف") }, singleLine = true)
+                OutlinedTextField(phone, { phone = normalizeDigits(it); error = "" }, label = { Text("رقم الهاتف") }, singleLine = true)
                 TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }) { Text("اختيار رقم من جهات الاتصال") }
                 Box {
                     OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("نوع القرض: $loanType") }
@@ -358,24 +369,24 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                         }
                     }
                 }
-                OutlinedTextField(amount, { amount = it; error = "" }, label = { Text("مبلغ كل قسط (جنيه)") }, singleLine = true)
+                OutlinedTextField(amount, { amount = normalizeDigits(it); error = "" }, label = { Text("مبلغ كل قسط (جنيه)") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية القسط: $cycle") }
                     DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
                         installmentCycles.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; if (option == "دفعة واحدة") count = "1"; cycleMenu = false }) }
                     }
                 }
-                OutlinedTextField(firstDate, { firstDate = it; error = "" }, label = { Text("تاريخ أول قسط (YYYY-MM-DD)") }, singleLine = true)
-                if (cycle != "دفعة واحدة") OutlinedTextField(count, { count = it; error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
+                OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ أول قسط (YYYY-MM-DD)") }, singleLine = true)
+                if (cycle != "دفعة واحدة") OutlinedTextField(count, { count = normalizeDigits(it); error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 Text("يمكن إضافة العملاء الحاليين أو القدامى، واختيار رقمهم مباشرة من جهات الاتصال.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val parsedAmount = amount.toDoubleOrNull()
+                val parsedAmount = parseLocalizedDouble(amount)
                 val parsedDate = try { LocalDate.parse(firstDate, installmentDateFormat) } catch (_: Exception) { null }
-                val parsedCount = if (cycle == "دفعة واحدة") 1 else count.toIntOrNull()
+                val parsedCount = if (cycle == "دفعة واحدة") 1 else parseLocalizedInt(count)
                 when {
                     customer.isBlank() -> error = "اكتب اسم العميل."
                     phone.isBlank() -> error = "اختر رقم الهاتف أو اكتبه."
@@ -389,9 +400,9 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
     if (confirmSave) {
-        val confirmedAmount = amount.toDoubleOrNull() ?: 0.0
+        val confirmedAmount = parseLocalizedDouble(amount) ?: 0.0
         val confirmedDate = try { LocalDate.parse(firstDate, installmentDateFormat) } catch (_: Exception) { LocalDate.now() }
-        val confirmedCount = if (cycle == "دفعة واحدة") 1 else (count.toIntOrNull() ?: 1)
+        val confirmedCount = if (cycle == "دفعة واحدة") 1 else (parseLocalizedInt(count) ?: 1)
         AlertDialog(
             onDismissRequest = { confirmSave = false },
             title = { Text("تأكيد إنشاء جدول الأقساط") },
