@@ -120,22 +120,22 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                 Column(Modifier.padding(14.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(product, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                        Text(if (target > 0) "\${String.format(java.util.Locale.US, "%.1f", percent)}%" else "لم يسجل بعد",
+                        Text(if (target > 0) "${String.format(java.util.Locale.US, "%.1f", percent)}%" else "لم يسجل بعد",
                             color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {
                             Text("المستهدف", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text("\${englishNumber(target)} $unit", fontWeight = FontWeight.Bold)
+                            Text("${englishNumber(target)} $unit", fontWeight = FontWeight.Bold)
                         }
                         Column(Modifier.weight(1f)) {
                             Text("المحقق", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text("\${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                            Text("${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("المتبقي: \${englishNumber(remaining)} $unit", fontSize = 13.sp)
-                        Text("نسبة التحقيق: \${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("المتبقي: ${englishNumber(remaining)} $unit", fontSize = 13.sp)
+                        Text("نسبة التحقيق: ${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(13.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
                         Box(Modifier.fillMaxWidth(progress).height(13.dp).background(
@@ -143,7 +143,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             RoundedCornerShape(20.dp)
                         ))
                     }
-                    if (percent > 100) Text("تجاوزت المستهدف بنسبة \${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
+                    if (percent > 100) Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
                         color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
                     Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
