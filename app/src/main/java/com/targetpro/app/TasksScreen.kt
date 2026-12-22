@@ -1,0 +1,67 @@
+package com.targetpro.app
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.util.UUID
+
+private data class WorkTask(val id:String,val title:String,val due:String,val note:String,val done:Boolean)
+private fun readTasks(c:Context):List<WorkTask> = c.getSharedPreferences("target_pro_tasks",0).getString("items","").orEmpty().lineSequence().mapNotNull { line ->
+ val p=line.split("~"); if(p.size==5) WorkTask(p[0],p[1],p[2],p[3],p[4]=="1") else null
+}.toList()
+private fun saveTasks(c:Context,tasks:List<WorkTask>) {
+ c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," "),it.due.replace("~"," "),it.note.replace("~"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
+}
+@Composable fun TasksScreen() {
+ val c= LocalContext.current
+ val tasks= remember { mutableStateListOf<WorkTask>().apply{addAll(readTasks(c))} }
+ var adding by remember{mutableStateOf(false)}
+ var showDone by remember{mutableStateOf(false)}
+ var pendingDelete by remember{mutableStateOf<WorkTask?>(null)}
+ val shown=tasks.filter{showDone || !it.done}
+ Column(Modifier.fillMaxSize().padding(16.dp)) {
+  Text("المهام والمتابعة",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text("سجل مواعيد المتابعة والطلبات المطلوب استكمالها.")
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+   Button(onClick={adding=true},modifier=Modifier.weight(1f)){Text("＋ مهمة جديدة")}
+   OutlinedButton(onClick={showDone=!showDone}){Text(if(showDone)"إخفاء المنتهية" else "عرض المنتهية")}
+  }
+  Text("المفتوحة: ${tasks.count{!it.done}} • المنتهية: ${tasks.count{it.done}}",modifier=Modifier.padding(vertical=8.dp))
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+   items(shown,key={it.id}) { task ->
+    Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
+     Text(task.title,fontWeight=FontWeight.Bold)
+     if(task.due.isNotBlank()) Text("موعد المتابعة: ${task.due}")
+     if(task.note.isNotBlank()) Text(task.note)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+      TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
+      TextButton(onClick={pendingDelete=task}){Text("حذف")}
+     }
+    }}
+   }
+  }
+ }
+ if(adding) TaskDialog(onClose={adding=false}) { title,due,note ->
+  tasks.add(WorkTask(UUID.randomUUID().toString(),title,due,note,false));saveTasks(c,tasks);adding=false
+  Toast.makeText(c,"تم حفظ المهمة",Toast.LENGTH_SHORT).show()
+ }
+ pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
+}
+@Composable private fun TaskDialog(onClose:()->Unit,onSave:(String,String,String)->Unit) {
+ var title by remember{mutableStateOf("")};var due by remember{mutableStateOf("")};var note by remember{mutableStateOf("")};var error by remember{mutableStateOf("")}
+ AlertDialog(onDismissRequest=onClose,title={Text("إضافة مهمة")},text={Column(Modifier.heightIn(max=420.dp)) {
+  OutlinedTextField(title,{title=it;error=""},label={Text("عنوان المهمة")})
+  OutlinedTextField(due,{due=it},label={Text("موعد المتابعة (مثال: 25/12/2026)")})
+  OutlinedTextField(note,{note=it},label={Text("ملاحظات")},minLines=2)
+  if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={if(title.isBlank())error="اكتب عنوان المهمة" else onSave(title.trim(),due.trim(),note.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=onClose){Text("إلغاء")}})
+}
