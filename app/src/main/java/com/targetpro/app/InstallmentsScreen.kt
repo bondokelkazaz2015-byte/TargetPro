@@ -71,12 +71,12 @@ private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) 
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
 }
 
-fun createDisbursedInstallmentSchedule(context: Context, customer: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
+fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
     val entries = loadInstallments(context).toMutableList()
     val months = cycleMonths(cycle)
     val generated = (0 until count).map { index ->
         val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(months * index)
-        InstallmentEntry(customer, "", due, installmentAmount, index + 1, count, loanType = loanType)
+        InstallmentEntry(customer, phone, due, installmentAmount, index + 1, count, loanType = loanType)
     }
     entries.addAll(generated)
     saveInstallments(context, entries)
@@ -202,14 +202,31 @@ fun InstallmentsScreen() {
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = {
-                                        if (item.phone.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${item.phone}")))
+                                        if (item.phone.isBlank()) {
+                                            Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
+                                        } else try {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(item.phone)}")))
+                                        } catch (_: Exception) {
+                                            Toast.makeText(context, "تعذر فتح تطبيق الاتصال على الجهاز", Toast.LENGTH_SHORT).show()
+                                        }
                                     }, modifier = Modifier.weight(1f)) { Text("اتصال") }
                                     OutlinedButton(onClick = {
                                         val digits = item.phone.filter { it.isDigit() }.let { if (it.startsWith("00")) it.drop(2) else it }
-                                        if (digits.isNotBlank()) {
-                                            val international = if (digits.startsWith("0")) "2" + digits else digits
-                                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
-                                            try { context.startActivity(intent) } catch (_: Exception) { Toast.makeText(context, "واتساب غير متاح على الجهاز", Toast.LENGTH_SHORT).show() }
+                                        if (digits.isBlank()) {
+                                            Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            val international = when {
+                                                digits.startsWith("20") -> digits
+                                                digits.startsWith("0") -> "20" + digits.drop(1)
+                                                digits.length == 10 && digits.startsWith("1") -> "20" + digits
+                                                else -> digits
+                                            }
+                                            try {
+                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
+                                                context.startActivity(intent)
+                                            } catch (_: Exception) {
+                                                Toast.makeText(context, "تعذر فتح واتساب. تأكد من تثبيته وصحة الرقم.", Toast.LENGTH_LONG).show()
+                                            }
                                         }
                                     }, modifier = Modifier.weight(1f)) { Text("واتساب") }
                                 }
