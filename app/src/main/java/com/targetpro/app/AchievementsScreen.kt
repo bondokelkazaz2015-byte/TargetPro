@@ -1,7 +1,12 @@
 package com.targetpro.app
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.ContactsContract
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +35,8 @@ private data class AchievementRecord(
     val installmentCycle: String = "",
     val firstInstallmentDate: String = "",
     val installmentCount: Int = 0,
-    val loanDurationMonths: Int = 0
+    val loanDurationMonths: Int = 0,
+    val phone: String = ""
 )
 
 private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
@@ -38,14 +44,14 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
         if (p.size < 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0)
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "")
         } catch (_: Exception) { null }
     }.toList()
 }
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString()).joinToString("~")
+        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ")).joinToString("~")
     }
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
@@ -112,8 +118,8 @@ fun AchievementsScreen() {
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
-            onSave = { product, customer, amount, status, durationMonths, cycle, installmentAmount, operationDate ->
-                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths)
+            onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, operationDate ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone)
                 records.add(record)
                 saveAchievementRecords(context, records)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
@@ -172,7 +178,7 @@ fun AchievementsScreen() {
 @Composable
 private fun AddAchievementDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, String, Int, String, Double, String) -> Unit
+    onSave: (String, String, String, Double, String, Int, String, Double, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
@@ -180,6 +186,7 @@ private fun AddAchievementDialog(
     val products = loanProducts + directProducts + customProducts.filter { it !in loanProducts && it !in directProducts }
     var product by remember { mutableStateOf(loanProducts.first()) }
     var customer by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("12") }
     var installmentText by remember { mutableStateOf("") }
@@ -188,6 +195,24 @@ private fun AddAchievementDialog(
     var cycleMenu by remember { mutableStateOf(false) }
     var productMenu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val uri = result.data?.data
+            if (uri != null) {
+                try {
+                    context.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            customer = cursor.getString(0).orEmpty()
+                            phone = normalizeDigits(cursor.getString(1).orEmpty())
+                            error = ""
+                        }
+                    }
+                } catch (_: Exception) {
+                    error = "تعذر قراءة بيانات جهة الاتصال. حاول مرة أخرى."
+                }
+            }
+        }
+    }
     val isLoan = product in loanProducts
     val requiresApproval = product in approvalProducts
     val isCount = product == "العملاء الجدد" || product == "بطاقات الائتمان"
@@ -220,6 +245,8 @@ private fun AddAchievementDialog(
                             }
                         }
                     }
+                    OutlinedTextField(phone, { phone = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم موبايل العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.fillMaxWidth()) { Text("اختيار العميل ورقم الموبايل من جهات الاتصال") }
                     OutlinedTextField(installmentText, { installmentText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("سيتم حساب عدد الأقساط تلقائيًا من مدة القرض والدورية.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -239,7 +266,7 @@ private fun AddAchievementDialog(
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
                     isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
-                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate)
+                    else -> onSave(product, customer.trim(), if (isLoan) phone.trim() else "", amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate)
                 }
             }) { Text("حفظ العملية") }
         },
@@ -255,7 +282,7 @@ private fun DisbursementScheduleDialog(
     onConfirm: (Double, String, LocalDate, Int, String, Int, LocalDate) -> Unit
 ) {
     var amountText by remember(record.id) { mutableStateOf(if (record.installmentAmount > 0) record.installmentAmount.toString() else "") }
-    var phoneText by remember(record.id) { mutableStateOf("") }
+    var phoneText by remember(record.id) { mutableStateOf(record.phone) }
     var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
     var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.ifBlank { "شهري" }) }
     var cycleMenu by remember { mutableStateOf(false) }
