@@ -118,8 +118,8 @@ fun AchievementsScreen() {
     val newStatus = pendingStatus
     if (showDisbursementForm && recordId != null) {
         val record = records.firstOrNull { it.id == recordId }
-        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count ->
-            createDisbursedInstallmentSchedule(context, record.customer, record.product, installmentAmount, cycle, firstDate, count)
+        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone ->
+            createDisbursedInstallmentSchedule(context, record.customer, phone, record.product, installmentAmount, cycle, firstDate, count)
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
                 records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count)
@@ -260,6 +260,7 @@ private fun DisbursementScheduleDialog(
                 val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { null }
                 val count = if (cycle == "دفعة واحدة") 1 else parseLocalizedInt(countText)
                 when {
+                    phoneText.filter { it.isDigit() }.length !in 10..15 -> error = "أدخل رقم هاتف صحيحًا للاتصال والواتساب."
                     amount == null || amount <= 0 -> error = "أدخل مبلغ القسط صحيحًا."
                     date == null -> error = "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
                     count == null || count !in 1..600 -> error = "عدد الأقساط من 1 إلى 600."
