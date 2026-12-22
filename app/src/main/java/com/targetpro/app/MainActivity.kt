@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
 private fun TargetProApp() {
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(false) }
+    var showPlanner by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -43,12 +44,22 @@ private fun TargetProApp() {
                 NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.GridView)[i], null) }, label = { Text(label) })
             } }
         }) { padding ->
-            when (tab) {
-                0 -> Dashboard(Modifier.padding(padding))
-                1 -> SimplePage("الإنجازات", "سجل الصفقات ومراحل الموافقة والصرف")
-                2 -> SimplePage("العملاء", "العملاء المستهدفون والمتابعة والتحويل إلى عميل حالي")
-                3 -> SimplePage("الفريق والفروع", "إدارة الموظفين ومقارنة الأداء")
-                else -> SimplePage("المزيد", "الأوزان والمستهدفات والحوافز والتقارير والنسخ الاحتياطي")
+            when {
+                showPlanner -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
+                    TargetPlannerScreen()
+                }
+                tab == 0 -> Dashboard(Modifier.padding(padding))
+                tab == 1 -> SimplePage("الإنجازات", "سجل الصفقات ومراحل الموافقة والصرف")
+                tab == 2 -> SimplePage("العملاء", "العملاء المستهدفون والمتابعة والتحويل إلى عميل حالي")
+                tab == 3 -> SimplePage("الفريق والفروع", "إدارة الموظفين ومقارنة الأداء")
+                else -> Column(Modifier.padding(padding).padding(18.dp)) {
+                    Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                        Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
+                    }
+                    Text("الأوزان والحوافز والتقارير والنسخ الاحتياطي ستضاف في المراحل التالية.", modifier = Modifier.padding(top = 12.dp))
+                }
             }
         }
     }
