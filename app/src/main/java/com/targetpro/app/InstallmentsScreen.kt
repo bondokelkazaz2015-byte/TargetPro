@@ -167,20 +167,20 @@ fun InstallmentsScreen() {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.customer, fontWeight = FontWeight.Bold)
-                                    Text("القسط: \${money(item.amount)} جنيه", style = MaterialTheme.typography.bodySmall)
+                                    Text("القسط: ${money(item.amount)} جنيه", style = MaterialTheme.typography.bodySmall)
                                 }
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                    Text("\${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                                    Text("${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                                     Text(item.dueDate.format(installmentDateFormat), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             if (expanded) {
                                 HorizontalDivider(Modifier.padding(vertical = 7.dp))
-                                Text("الهاتف: \${item.phone}")
-                                Text("نوع القرض: \${item.loanType}")
-                                Text("القسط \${item.number} من \${item.total}")
-                                Text("المسدد: \${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
-                                Text("المتبقي: \${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
+                                Text("الهاتف: ${item.phone}")
+                                Text("نوع القرض: ${item.loanType}")
+                                Text("القسط ${item.number} من ${item.total}")
+                                Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
+                                Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
                                 Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
                                     color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -189,7 +189,7 @@ fun InstallmentsScreen() {
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = {
-                                        if (item.phone.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:\${item.phone}")))
+                                        if (item.phone.isNotBlank()) context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${item.phone}")))
                                     }, modifier = Modifier.weight(1f)) { Text("اتصال") }
                                     OutlinedButton(onClick = {
                                         val digits = item.phone.filter { it.isDigit() }.let { if (it.startsWith("00")) it.drop(2) else it }
