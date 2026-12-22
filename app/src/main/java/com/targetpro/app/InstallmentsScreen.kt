@@ -329,6 +329,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
     var firstDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
     var count by remember { mutableStateOf("12") }
     var error by remember { mutableStateOf("") }
+    var confirmSave by remember { mutableStateOf(false) }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val uri = result.data?.data
@@ -381,10 +382,38 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                     parsedAmount == null || parsedAmount <= 0 -> error = "أدخل مبلغ قسط صحيحًا."
                     parsedDate == null -> error = "اكتب التاريخ بصيغة YYYY-MM-DD."
                     parsedCount == null || parsedCount !in 1..600 -> error = "عدد الأقساط يجب أن يكون من 1 إلى 600."
-                    else -> onSave(customer.trim(), phone.trim(), loanType, parsedAmount, cycle, parsedDate, parsedCount)
+                    else -> confirmSave = true
                 }
             }) { Text("حفظ وإنشاء الأقساط") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+    if (confirmSave) {
+        val confirmedAmount = amount.toDoubleOrNull() ?: 0.0
+        val confirmedDate = try { LocalDate.parse(firstDate, installmentDateFormat) } catch (_: Exception) { LocalDate.now() }
+        val confirmedCount = if (cycle == "دفعة واحدة") 1 else (count.toIntOrNull() ?: 1)
+        AlertDialog(
+            onDismissRequest = { confirmSave = false },
+            title = { Text("تأكيد إنشاء جدول الأقساط") },
+            text = {
+                Column {
+                    Text("اسم العميل: $customer", fontWeight = FontWeight.Bold)
+                    Text("نوع القرض: $loanType")
+                    Text("مبلغ كل قسط: ${money(confirmedAmount)} جنيه")
+                    Text("عدد الأقساط: $confirmedCount")
+                    Text("إجمالي الجدول: ${money(confirmedAmount * confirmedCount)} جنيه")
+                    Text("الدورية: $cycle")
+                    Text("أول استحقاق: $confirmedDate")
+                    Text("هل تؤكد إنشاء جدول الأقساط؟", modifier = Modifier.padding(top = 8.dp))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSave = false
+                    onSave(customer.trim(), phone.trim(), loanType, confirmedAmount, cycle, confirmedDate, confirmedCount)
+                }) { Text("تأكيد وإنشاء") }
+            },
+            dismissButton = { TextButton(onClick = { confirmSave = false }) { Text("رجوع للتعديل") } }
+        )
+    }
 }
