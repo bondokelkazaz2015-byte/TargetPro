@@ -34,7 +34,8 @@ private fun TargetProApp() {
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
-    var showProducts by remember { mutableStateOf(false) }\n    var showInstallments by remember { mutableStateOf(false) }
+    var showProducts by remember { mutableStateOf(false) }
+    var showInstallments by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -51,7 +52,10 @@ private fun TargetProApp() {
                     TextButton(onClick = { showProducts = false }) { Text("رجوع إلى المزيد") }
                     ProductManagementScreen()
                 }
-                showInstallments -> Column(Modifier.padding(padding)) {\n                    TextButton(onClick = { showInstallments = false }) { Text("رجوع إلى المزيد") }\n                    InstallmentsScreen()\n                }\n                showPlanner -> Column(Modifier.padding(padding)) {
+                showInstallments -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showInstallments = false }) { Text("رجوع إلى المزيد") }
+                    InstallmentsScreen()
+                }\n                showPlanner -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
                     TargetPlannerScreen()
                 }
@@ -66,6 +70,9 @@ private fun TargetProApp() {
                     }
                     Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
+                    }
+                    Button(onClick = { showInstallments = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text("متابعة الأقساط وإضافة عميل قديم")
                     }
                     Text("الأوزان والحوافز والتقارير والنسخ الاحتياطي ستضاف في المراحل التالية.", modifier = Modifier.padding(top = 12.dp))
                 }
