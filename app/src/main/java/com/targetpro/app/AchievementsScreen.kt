@@ -50,8 +50,15 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
 
-fun achievedAmountForProduct(context: Context, product: String): Double {
-    return loadAchievementRecords(context).filter { it.product == product && (it.status == "تم الصرف" || it.status == "محقق") }.sumOf { it.amount }
+fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = null): Double {
+    val year = LocalDate.now().year
+    return loadAchievementRecords(context).filter {
+        if (it.product != product || (it.status != "تم الصرف" && it.status != "محقق")) false
+        else {
+            val date = try { LocalDate.parse(it.date) } catch (_: Exception) { null }
+            date != null && date.year == year && (quarter == null || date.monthValue in ((quarter - 1) * 3 + 1)..(quarter * 3))
+        }
+    }.sumOf { it.amount }
 }
 
 @Composable
@@ -105,8 +112,8 @@ fun AchievementsScreen() {
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
-            onSave = { product, customer, amount, status, durationMonths, cycle, installmentAmount ->
-                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, LocalDate.now().toString(), installmentAmount, cycle, "", 0, durationMonths)
+            onSave = { product, customer, amount, status, durationMonths, cycle, installmentAmount, operationDate ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths)
                 records.add(record)
                 saveAchievementRecords(context, records)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
@@ -119,11 +126,11 @@ fun AchievementsScreen() {
     val newStatus = pendingStatus
     if (showDisbursementForm && recordId != null) {
         val record = records.firstOrNull { it.id == recordId }
-        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone, durationMonths ->
+        if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone, durationMonths, disbursementDate ->
             createDisbursedInstallmentSchedule(context, record.customer, phone, record.product, installmentAmount, cycle, firstDate, count)
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
-                records[index] = records[index].copy(status = "تم الصرف", installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
+                records[index] = records[index].copy(status = "تم الصرف", date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
                 saveAchievementRecords(context, records)
             }
             Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
@@ -165,7 +172,7 @@ fun AchievementsScreen() {
 @Composable
 private fun AddAchievementDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, Double, String, Int, String, Double) -> Unit
+    onSave: (String, String, Double, String, Int, String, Double, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
@@ -177,6 +184,7 @@ private fun AddAchievementDialog(
     var durationText by remember { mutableStateOf("12") }
     var installmentText by remember { mutableStateOf("") }
     var cycle by remember { mutableStateOf("شهري") }
+    var operationDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var cycleMenu by remember { mutableStateOf(false) }
     var productMenu by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
@@ -196,6 +204,7 @@ private fun AddAchievementDialog(
                     }
                 }
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(operationDate, { operationDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ تحقيق العملية (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(amountText, { raw ->
                     val normalized = normalizeDigits(raw)
                     amountText = if (isCount) normalized.substringBefore('.').filter { it in '0'..'9' } else normalized
@@ -225,11 +234,12 @@ private fun AddAchievementDialog(
                 when {
                     customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
                     amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
+                    runCatching { LocalDate.parse(operationDate) }.isFailure -> error = "أدخل تاريخ تحقيق صحيحًا بصيغة YYYY-MM-DD."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
                     isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
-                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0)
+                    else -> onSave(product, customer.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate)
                 }
             }) { Text("حفظ العملية") }
         },
@@ -242,7 +252,7 @@ private fun AddAchievementDialog(
 private fun DisbursementScheduleDialog(
     record: AchievementRecord,
     onDismiss: () -> Unit,
-    onConfirm: (Double, String, LocalDate, Int, String, Int) -> Unit
+    onConfirm: (Double, String, LocalDate, Int, String, Int, LocalDate) -> Unit
 ) {
     var amountText by remember(record.id) { mutableStateOf(if (record.installmentAmount > 0) record.installmentAmount.toString() else "") }
     var phoneText by remember(record.id) { mutableStateOf("") }
@@ -250,6 +260,7 @@ private fun DisbursementScheduleDialog(
     var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.ifBlank { "شهري" }) }
     var cycleMenu by remember { mutableStateOf(false) }
     var firstDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
+    var disbursementDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
     val durationMonths = parseLocalizedInt(durationText) ?: 0
     val monthsPerInstallment = when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }
     val count = if (cycle == "دفعة واحدة") 1 else if (durationMonths > 0) durationMonths / monthsPerInstallment else 0
@@ -274,6 +285,7 @@ private fun DisbursementScheduleDialog(
                         }
                     }
                 }
+                OutlinedTextField(disbursementDate, { disbursementDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ الصرف الفعلي (YYYY-MM-DD) — يمكن اختيار تاريخ سابق") }, singleLine = true)
                 OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ بداية أول قسط (YYYY-MM-DD)") }, singleLine = true)
                 Text(
                     if (cycle == "دفعة واحدة") "عدد الأقساط: 1 فقط (دفعة واحدة)"
@@ -296,7 +308,8 @@ private fun DisbursementScheduleDialog(
                     durationMonths !in 1..600 -> error = "أدخل مدة صحيحة من شهر إلى 600 شهر."
                     cycle != "دفعة واحدة" && durationMonths % monthsPerInstallment != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط."
                     amount == null || amount <= 0 -> error = "أدخل مبلغ القسط صحيحًا."
-                    date == null -> error = "أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
+                    date == null -> error = "أدخل تاريخ أول قسط صحيحًا بصيغة YYYY-MM-DD."
+                    runCatching { LocalDate.parse(disbursementDate) }.isFailure -> error = "أدخل تاريخ صرف صحيحًا بصيغة YYYY-MM-DD."
                     count !in 1..600 -> error = "عدد الأقساط غير صحيح."
                     else -> confirm = true
                 }
@@ -307,6 +320,7 @@ private fun DisbursementScheduleDialog(
     if (confirm) {
         val amount = parseLocalizedDouble(amountText) ?: 0.0
         val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { LocalDate.now() }
+        val paidDate = try { LocalDate.parse(disbursementDate) } catch (_: Exception) { LocalDate.now() }
         val count = if (cycle == "دفعة واحدة") 1 else durationMonths / monthsPerInstallment
         AlertDialog(
             onDismissRequest = { confirm = false },
@@ -318,13 +332,14 @@ private fun DisbursementScheduleDialog(
                 Text("مدة القرض: $durationMonths شهر")
                 Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
                 Text("الدورية: $cycle")
+                Text("تاريخ الصرف الفعلي: $paidDate")
                 Text("بداية أول قسط: $date")
                 Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
                 Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
                 (0 until count).forEach { n -> Text("القسط ${n + 1}: ${if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)} — ${englishNumber(amount)} جنيه") }
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
-            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim(), durationMonths) }) { Text("تأكيد الصرف والحفظ") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim(), durationMonths, paidDate) }) { Text("تأكيد الصرف والحفظ") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("رجوع للتعديل") } }
         )
     }
