@@ -100,6 +100,10 @@ fun InstallmentsScreen() {
     val entries = remember { mutableStateListOf<InstallmentEntry>().apply { addAll(loadInstallments(context)) } }
     val today = LocalDate.now()
     var selectedMonth by remember { mutableStateOf(YearMonth.now().toString()) }
+    var selectedYearText by remember { mutableStateOf(YearMonth.now().year.toString()) }
+    var selectedMonthNumber by remember { mutableIntStateOf(YearMonth.now().monthValue) }
+    var monthMenu by remember { mutableStateOf(false) }
+    val monthNames = listOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
     var showAdd by remember { mutableStateOf(false) }
     var partialIndex by remember { mutableIntStateOf(-1) }
     var fullPaymentIndex by remember { mutableIntStateOf(-1) }
@@ -135,8 +139,26 @@ fun InstallmentsScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("استخدم الفلاتر لعرض الأقساط النشطة أو المسددة بالكامل.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
-        OutlinedTextField(selectedMonth, { selectedMonth = it }, label = { Text("الشهر (YYYY-MM)") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1.4f)) {
+                OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الشهر: " + monthNames[selectedMonthNumber - 1]) }
+                DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
+                    monthNames.forEachIndexed { index, name ->
+                        DropdownMenuItem(text = { Text(name) }, onClick = {
+                            selectedMonthNumber = index + 1
+                            val year = selectedYearText.toIntOrNull() ?: YearMonth.now().year
+                            selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
+                            monthMenu = false
+                        })
+                    }
+                }
+            }
+            OutlinedTextField(selectedYearText, { value ->
+                selectedYearText = normalizeDigits(value).filter { it.isDigit() }
+                val year = selectedYearText.toIntOrNull()
+                if (year != null && year in 2000..2100) selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
+            }, label = { Text("السنة الميلادية") }, singleLine = true, modifier = Modifier.weight(1f))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f)) {
                 OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(statusFilter) }
