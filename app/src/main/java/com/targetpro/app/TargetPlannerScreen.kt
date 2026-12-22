@@ -117,7 +117,7 @@ fun TargetPlannerScreen() {
             }
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = baselineAmount, onValueChange = { baselineAmount = normalizeDigits(it) }, label = { Text(if (baselineMode == "الربع الأول") "مستهدف الربع الأول ($unit)" else "مستهدف الشهر الأول ($unit)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = baselineAmount, onValueChange = { baselineAmount = if (countBased) normalizeDigits(it).filter { ch -> ch in '0'..'9' } else normalizeDigits(it) }, label = { Text(if (baselineMode == "الربع الأول") "مستهدف الربع الأول ($unit)" else "مستهدف الشهر الأول ($unit)") }, modifier = Modifier.fillMaxWidth())
         if (baselineMode == "الشهر الأول") {
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(value = baselinePercent, onValueChange = { baselinePercent = normalizeDigits(it) }, label = { Text("نسبة الشهر الأول من المستهدف السنوي (%)") }, modifier = Modifier.fillMaxWidth())
