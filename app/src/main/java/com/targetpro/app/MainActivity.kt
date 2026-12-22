@@ -145,14 +145,21 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             RoundedCornerShape(20.dp)
                         ))
                     }
-                    if (percent > 100) Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
-                        color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                    if (percent > 100) {
+                        Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
+                            color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
+                        Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
+                            Box(Modifier.fillMaxWidth(((percent - 100.0) / 100.0).coerceIn(0.0, 1.0).toFloat()).height(8.dp).background(
+                                Brush.horizontalGradient(listOf(Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
+                        }
+                        Text("شريط التجاوز بعد 100%", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                     OutlinedTextField(
                         value = achievedText,
                         onValueChange = { raw ->
-                            val normalized = if (countBased) normalizeDigits(raw).filter { it in '0'..'9' } else normalizeDigits(raw)
+                            val normalized = if (countBased) normalizeDigits(raw).substringBefore('.').filter { it in '0'..'9' } else normalizeDigits(raw)
                             achievedText = normalized
                             prefs.edit().putString("achieved_$product", normalized).apply()
                         },
