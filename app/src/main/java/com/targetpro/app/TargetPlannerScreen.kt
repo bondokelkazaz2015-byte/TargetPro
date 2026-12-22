@@ -233,7 +233,7 @@ fun TargetPlannerScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     products.add(name)
-                    prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\\n")).apply()
+                    prefs.edit().putString("custom_products", products.filter { it !in builtInProducts }.joinToString("\n")).apply()
                     statusRefresh++
                     product = name
                     confirmAddProduct = false
