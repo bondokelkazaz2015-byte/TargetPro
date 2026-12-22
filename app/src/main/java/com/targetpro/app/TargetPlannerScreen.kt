@@ -58,18 +58,21 @@ fun TargetPlannerScreen() {
         q4 = prefs.getString(p + "q4", "25") ?: "25"
     }
 
-    val amount = baselineAmount.toDoubleOrNull() ?: 0.0
-    val basePct = baselinePercent.toDoubleOrNull() ?: 0.0
+    val countBased = product == "العملاء الجدد" || product == "بطاقات الائتمان"
+    val unit = when (product) { "العملاء الجدد" -> "عميل"; "بطاقات الائتمان" -> "بطاقة"; else -> "جنيه" }
+    val amount = parseLocalizedDouble(baselineAmount) ?: 0.0
+    val basePct = parseLocalizedDouble(baselinePercent) ?: 0.0
     val annual = if (baselineMode == "الربع الأول") {
-        val p = q1.toDoubleOrNull() ?: 0.0
+        val p = parseLocalizedDouble(q1) ?: 0.0
         if (p > 0) amount * 100.0 / p else 0.0
     } else if (basePct > 0) amount * 100.0 / basePct else 0.0
-    val percentages = listOf(q1, q2, q3, q4).map { it.toDoubleOrNull() ?: 0.0 }
+    val percentages = listOf(q1, q2, q3, q4).map { parseLocalizedDouble(it) ?: 0.0 }
     val totalPct = percentages.sum()
-    val quarters = percentages.map { annual * it / 100.0 }
+    val annualValue = if (countBased) kotlin.math.round(annual) else annual
+    val quarters = percentages.map { val v = annualValue * it / 100.0; if (countBased) kotlin.math.round(v) else v }
     val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
-    val valid = annual > 0 && amount > 0 && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
-    val firstQuarterMonths = if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
+    val valid = annual > 0 && amount > 0 && (!countBased || amount % 1.0 == 0.0) && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
+    val firstQuarterMonths = if (countBased) { val n = quarters[0].toInt(); if (baselineMode == "الشهر الأول") { val left = (n - amount.toInt()).coerceAtLeast(0); listOf(amount.toInt(), left / 2, left - left / 2).map { it.toDouble() } } else listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
     val savedStatuses = remember(products.toList(), statusRefresh) {
         products.map { item -> item to prefs.contains("product_$item:amount") }
     }
@@ -112,28 +115,28 @@ fun TargetPlannerScreen() {
             }
         }
         Spacer(Modifier.height(10.dp))
-        OutlinedTextField(value = baselineAmount, onValueChange = { baselineAmount = it }, label = { Text(if (baselineMode == "الربع الأول") "مبلغ مستهدف الربع الأول (جنيه)" else "مبلغ مستهدف الشهر الأول (جنيه)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = baselineAmount, onValueChange = { baselineAmount = normalizeDigits(it) }, label = { Text(if (baselineMode == "الربع الأول") "مستهدف الربع الأول ($unit)" else "مستهدف الشهر الأول ($unit)") }, modifier = Modifier.fillMaxWidth())
         if (baselineMode == "الشهر الأول") {
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(value = baselinePercent, onValueChange = { baselinePercent = it }, label = { Text("نسبة الشهر الأول من المستهدف السنوي (%)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = baselinePercent, onValueChange = { baselinePercent = normalizeDigits(it) }, label = { Text("نسبة الشهر الأول من المستهدف السنوي (%)") }, modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(16.dp))
         Text("نسب توزيع الأرباع", fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text("يجب أن يكون مجموع نسب الأرباع الأربعة 100%.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         listOf("الربع الأول" to q1, "الربع الثاني" to q2, "الربع الثالث" to q3, "الربع الرابع" to q4).forEachIndexed { i, pair ->
-            OutlinedTextField(value = pair.second, onValueChange = { v -> when (i) { 0 -> q1 = v; 1 -> q2 = v; 2 -> q3 = v; else -> q4 = v } }, label = { Text("نسبة ${pair.first} (%)") }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
+            OutlinedTextField(value = pair.second, onValueChange = { raw -> val v = normalizeDigits(raw); when (i) { 0 -> q1 = v; 1 -> q2 = v; 2 -> q3 = v; else -> q4 = v } }, label = { Text("نسبة ${pair.first} (%)") }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
         }
         Text("إجمالي النسب: ${moneyFormat.format(totalPct)}%", modifier = Modifier.padding(top = 8.dp), color = if (kotlin.math.abs(totalPct - 100.0) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("نتيجة التوزيع — $product", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("المستهدف السنوي: ${moneyFormat.format(annual)} جنيه", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else moneyFormat.format(annualValue)} $unit", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 if (!valid) Text(if (!firstMonthFits) "مبلغ الشهر الأول أكبر من مستهدف الربع الأول؛ راجع النسب أو المبلغ." else "راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 quarters.forEachIndexed { i, value ->
-                    Text("الربع ${i + 1}: ${moneyFormat.format(value)} جنيه", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
-                    val months = if (i == 0) firstQuarterMonths else List(3) { value / 3.0 }
-                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${moneyFormat.format(v)} جنيه", fontSize = 13.sp) }
+                    Text("الربع ${i + 1}: ${if (countBased) englishNumber(value) else moneyFormat.format(value)} $unit", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
+                    val months = if (i == 0) firstQuarterMonths else if (countBased) { val n = value.toInt(); listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else List(3) { value / 3.0 }
+                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${if (countBased) englishNumber(v) else moneyFormat.format(v)} $unit", fontSize = 13.sp) }
                 }
             }
         }
@@ -153,8 +156,8 @@ fun TargetPlannerScreen() {
             text = {
                 Column {
                     Text("المنتج: $product", fontWeight = FontWeight.Bold)
-                    Text("المستهدف السنوي: ${moneyFormat.format(annual)} جنيه")
-                    Text("الأساس: $baselineMode — ${moneyFormat.format(amount)} جنيه")
+                    Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else moneyFormat.format(annualValue)} $unit")
+                    Text("الأساس: $baselineMode — ${if (countBased) englishNumber(amount) else moneyFormat.format(amount)} $unit")
                     Text("توزيع الأرباع: $q1% / $q2% / $q3% / $q4%")
                     Text("هل تؤكد حفظ هذه الإعدادات؟", modifier = Modifier.padding(top = 8.dp))
                 }
@@ -164,9 +167,9 @@ fun TargetPlannerScreen() {
                     val action = pendingSaveAction
                     pendingSaveAction = ""
                     val p = "product_$product:"
-                    prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", baselineAmount)
-                        .putString(p + "basePercent", baselinePercent).putString(p + "q1", q1)
-                        .putString(p + "q2", q2).putString(p + "q3", q3).putString(p + "q4", q4).apply()
+                    prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", normalizeDigits(baselineAmount))
+                        .putString(p + "basePercent", normalizeDigits(baselinePercent)).putString(p + "q1", normalizeDigits(q1))
+                        .putString(p + "q2", normalizeDigits(q2)).putString(p + "q3", normalizeDigits(q3)).putString(p + "q4", normalizeDigits(q4)).apply()
                     hasSaved = true
                     statusRefresh++
                     if (action == "save_next") {
