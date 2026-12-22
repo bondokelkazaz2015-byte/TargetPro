@@ -285,7 +285,7 @@ private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, 
                 Text("مبلغ القسط: ${money(item.amount)} جنيه")
                 Text("المسدد سابقًا: ${money(item.paid)} جنيه")
                 Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
-                OutlinedTextField(amountText, { amountText = it; error = "" }, label = { Text("مبلغ السداد الحالي") }, singleLine = true)
+                OutlinedTextField(amountText, { amountText = normalizeDigits(it); error = "" }, label = { Text("مبلغ السداد الحالي") }, singleLine = true)
                 val newAmount = parseLocalizedDouble(amountText)
                 if (newAmount != null && newAmount > 0) Text("المتبقي بعد السداد: ${money((item.remaining - newAmount).coerceAtLeast(0.0))} جنيه")
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
