@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import java.text.DecimalFormat
 
 private val moneyFormat = DecimalFormat("#,##0.##")
+private fun displayNumber(value: Double) = String.format(java.util.Locale.US, "%,.2f", value)
 private val builtInProducts = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
 
 @Composable
@@ -126,17 +127,17 @@ fun TargetPlannerScreen() {
         listOf("الربع الأول" to q1, "الربع الثاني" to q2, "الربع الثالث" to q3, "الربع الرابع" to q4).forEachIndexed { i, pair ->
             OutlinedTextField(value = pair.second, onValueChange = { raw -> val v = normalizeDigits(raw); when (i) { 0 -> q1 = v; 1 -> q2 = v; 2 -> q3 = v; else -> q4 = v } }, label = { Text("نسبة ${pair.first} (%)") }, modifier = Modifier.fillMaxWidth().padding(top = 7.dp))
         }
-        Text("إجمالي النسب: ${moneyFormat.format(totalPct)}%", modifier = Modifier.padding(top = 8.dp), color = if (kotlin.math.abs(totalPct - 100.0) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        Text("إجمالي النسب: ${displayNumber(totalPct)}%", modifier = Modifier.padding(top = 8.dp), color = if (kotlin.math.abs(totalPct - 100.0) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text("نتيجة التوزيع — $product", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else moneyFormat.format(annualValue)} $unit", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else displayNumber(annualValue)} $unit", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 if (!valid) Text(if (!firstMonthFits) "مبلغ الشهر الأول أكبر من مستهدف الربع الأول؛ راجع النسب أو المبلغ." else "راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 quarters.forEachIndexed { i, value ->
-                    Text("الربع ${i + 1}: ${if (countBased) englishNumber(value) else moneyFormat.format(value)} $unit", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
+                    Text("الربع ${i + 1}: ${if (countBased) englishNumber(value) else displayNumber(value)} $unit", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
                     val months = if (i == 0) firstQuarterMonths else if (countBased) { val n = value.toInt(); listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else List(3) { value / 3.0 }
-                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${if (countBased) englishNumber(v) else moneyFormat.format(v)} $unit", fontSize = 13.sp) }
+                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${if (countBased) englishNumber(v) else displayNumber(v)} $unit", fontSize = 13.sp) }
                 }
             }
         }
@@ -156,8 +157,8 @@ fun TargetPlannerScreen() {
             text = {
                 Column {
                     Text("المنتج: $product", fontWeight = FontWeight.Bold)
-                    Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else moneyFormat.format(annualValue)} $unit")
-                    Text("الأساس: $baselineMode — ${if (countBased) englishNumber(amount) else moneyFormat.format(amount)} $unit")
+                    Text("المستهدف السنوي: ${if (countBased) englishNumber(annualValue) else displayNumber(annualValue)} $unit")
+                    Text("الأساس: $baselineMode — ${if (countBased) englishNumber(amount) else displayNumber(amount)} $unit")
                     Text("توزيع الأرباع: $q1% / $q2% / $q3% / $q4%")
                     Text("هل تؤكد حفظ هذه الإعدادات؟", modifier = Modifier.padding(top = 8.dp))
                 }
