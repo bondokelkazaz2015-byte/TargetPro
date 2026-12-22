@@ -84,6 +84,9 @@ private fun TargetProApp() {
                     Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("التقارير والحوافز")
                     }
+                    Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text("المهام والمتابعة")
+                    }
                     Text("إدارة العملاء والفريق والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
                 }
             }
@@ -96,8 +99,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
     val dashboardProducts = remember {
-        Products + (prefs.getString("custom_products", "") ?: "").split("
-").filter { it.isNotBlank() && it !in Products }
+        Products + (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() && it !in Products }
     }
     val currentQuarter = ((java.time.LocalDate.now().monthValue - 1) / 3) + 1
     var selectedPeriod by remember { mutableIntStateOf(currentQuarter) }
