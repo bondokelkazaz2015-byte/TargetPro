@@ -1,0 +1,88 @@
+package com.targetpro.app
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import java.util.UUID
+
+private data class Lead(val id:String,val name:String,val phone:String,val product:String,val stage:String,val note:String)
+private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد الاستكمال","طلب مقدم","عميل حالي","معتذر")
+private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
+private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ")}}).apply()}
+
+@Composable fun CustomersScreen(){
+ val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
+ var add by remember{mutableStateOf(false)};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")}
+ val shown=data.filter{filter=="الكل"||it.stage==filter}
+ Column(Modifier.fillMaxSize().padding(16.dp)){
+  Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text("متابعة العميل من أول فرصة وحتى تحويله إلى عميل حالي.")
+  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
+  Box{OutlinedButton(onClick={menu=true}){Text("المرحلة: $filter ▾")};DropdownMenu(menu,{menu=false}){(listOf("الكل")+stages).forEach{s->DropdownMenuItem(text={Text(s)},onClick={filter=s;menu=false})}}}
+  Text("إجمالي العملاء: ${data.size}   •   العملاء الحاليون: ${data.count{it.stage=="عميل حالي"}}",Modifier.padding(vertical=8.dp))
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){lead->
+   Card(Modifier.fillMaxWidth().clickable{expanded=if(expanded==lead.id)"" else lead.id}){Column(Modifier.padding(12.dp)){
+    Text(lead.name,fontWeight=FontWeight.Bold);Text("${lead.product} • ${lead.stage}")
+    if(expanded==lead.id){
+     Text("الهاتف: ${lead.phone}");if(lead.note.isNotBlank())Text("ملاحظات: ${lead.note}")
+     var sm by remember(lead.id){mutableStateOf(false)}
+     OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
+     DropdownMenu(sm,{sm=false}){stages.forEach{s->DropdownMenuItem(text={Text(s)},onClick={val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(stage=s);writeLeads(c,data)};sm=false})}}
+     TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data)}){Text("حذف العميل")}
+    }else Text("اضغط لعرض التفاصيل",style=MaterialTheme.typography.labelSmall)
+   }}
+  }}
+ }
+ if(add) LeadDialog({add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
+}
+@Composable private fun LeadDialog(close:()->Unit,save:(String,String,String,String)->Unit){
+ var n by remember{mutableStateOf("")};var p by remember{mutableStateOf("")};var pr by remember{mutableStateOf("القروض الزراعية")};var no by remember{mutableStateOf("")};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
+ val products=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")
+ AlertDialog(onDismissRequest=close,title={Text("إضافة عميل")},text={Column(Modifier.heightIn(max=450.dp)){
+  OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف (اختياري)")})
+  Box{OutlinedButton(onClick={menu=true}){Text("المنتج: $pr")};DropdownMenu(menu,{menu=false}){products.forEach{x->DropdownMenuItem(text={Text(x)},onClick={pr=x;menu=false})}}}
+  OutlinedTextField(no,{no=it},label={Text("ملاحظات / الخطوة القادمة")},minLines=2);if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={if(n.isBlank())err="اكتب اسم العميل." else save(n.trim(),p.trim(),pr,no.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
+}
+
+private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
+private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
+private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ")}}).apply()}
+@Composable fun TeamScreen(){
+ val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)}
+ val branches=listOf("كل الفروع")+data.map{it.branch}.distinct();val shown=data.filter{branch=="كل الفروع"||it.branch==branch}
+ Column(Modifier.fillMaxSize().padding(16.dp)){
+  Text("إدارة الفريق والفروع",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text("سجل الموظفين والفروع وقارن المستهدف بالمحقق.")
+  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة موظف")}
+  Box{OutlinedButton(onClick={menu=true}){Text("الفرع: $branch")};DropdownMenu(menu,{menu=false}){branches.forEach{b->DropdownMenuItem(text={Text(b)},onClick={branch=b;menu=false})}}}
+  Text("الموظفون: ${data.size}  •  الفروع: ${(branches.size-1)}",Modifier.padding(vertical=8.dp))
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){s->
+   var open by remember(s.id){mutableStateOf(false)}
+   Card(Modifier.fillMaxWidth().clickable{open=!open}){Column(Modifier.padding(12.dp)){
+    Text(s.name,fontWeight=FontWeight.Bold);Text("الفرع: ${s.branch} • ${s.title}")
+    if(open){val t=s.target.toDoubleOrNull()?:0.0;val a=s.done.toDoubleOrNull()?:0.0
+     Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
+     TextButton(onClick={data.removeAll{it.id==s.id};writeStaff(c,data)}){Text("حذف الموظف")}
+    }
+   }}
+  }}
+ }
+ if(add) StaffDialog({add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}
+}
+@Composable private fun StaffDialog(close:()->Unit,save:(String,String,String,String,String)->Unit){
+ var n by remember{mutableStateOf("")};var b by remember{mutableStateOf("")};var t by remember{mutableStateOf("موظف")};var tar by remember{mutableStateOf("")};var done by remember{mutableStateOf("")};var err by remember{mutableStateOf("")}
+ AlertDialog(onDismissRequest=close,title={Text("إضافة موظف")},text={Column(Modifier.heightIn(max=450.dp)){
+  OutlinedTextField(n,{n=it},label={Text("اسم الموظف")});OutlinedTextField(b,{b=it},label={Text("الفرع")});OutlinedTextField(t,{t=it},label={Text("الوظيفة / الدور")})
+  OutlinedTextField(tar,{tar=normalizeDigits(it)},label={Text("المستهدف بالجنيه")});OutlinedTextField(done,{done=normalizeDigits(it)},label={Text("المحقق بالجنيه")});if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={val x=tar.toDoubleOrNull()?:0.0;val y=done.toDoubleOrNull()?:0.0;if(n.isBlank()||b.isBlank())err="أدخل اسم الموظف والفرع." else if(x<0||y<0)err="المبالغ غير صحيحة." else save(n.trim(),b.trim(),t.trim(),x.toString(),y.toString())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
+}
