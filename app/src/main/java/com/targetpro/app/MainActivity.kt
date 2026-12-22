@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 
 private val Blue = Color(0xFF1769D2)
 private val Orange = Color(0xFFFF922E)
@@ -71,6 +72,8 @@ private fun Dashboard(modifier: Modifier = Modifier) {
     var achieved by remember { mutableStateOf("0") }
     val target = annual.toDoubleOrNull() ?: 0.0
     val actual = achieved.toDoubleOrNull() ?: 0.0
+    val context = LocalContext.current
+    val dashboardProducts = remember { Products + (context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE).getString("custom_products", "") ?: "").split("\\n").filter { it.isNotBlank() && it !in Products } }
     val progress = if (target > 0) (actual / target).coerceIn(0.0, 1.0).toFloat() else 0f
     LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         item { Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp)) }
@@ -83,7 +86,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
         item { OutlinedTextField(annual, { annual = it }, label = { Text("المستهدف السنوي (جنيه)") }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) }
         item { OutlinedTextField(achieved, { achieved = it }, label = { Text("الإنجاز الفعلي (للعرض التجريبي)") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
         item { Text("أداء المنتجات", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 14.dp)) }
-        items(Products.size) { index -> Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) { Row(Modifier.padding(14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(Products[index]); Text("0%", color = Blue, fontWeight = FontWeight.Bold) } } }
+        items(dashboardProducts.size) { index -> Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), shape = RoundedCornerShape(14.dp)) { Row(Modifier.padding(14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text(dashboardProducts[index]); Text("0%", color = Blue, fontWeight = FontWeight.Bold) } } }
     }
 }
 
