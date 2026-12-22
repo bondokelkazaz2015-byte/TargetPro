@@ -1,0 +1,103 @@
+package com.targetpro.app
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import java.text.DecimalFormat
+
+private val moneyFormat = DecimalFormat("#,##0.##")
+
+@Composable
+fun TargetPlannerScreen() {
+    val products = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
+    var product by remember { mutableStateOf(products[0]) }
+    var productMenu by remember { mutableStateOf(false) }
+    var baselineMode by remember { mutableStateOf("الربع الأول") }
+    var modeMenu by remember { mutableStateOf(false) }
+    var baselineAmount by remember { mutableStateOf("100000") }
+    var baselinePercent by remember { mutableStateOf("15") }
+    var q1 by remember { mutableStateOf("15") }
+    var q2 by remember { mutableStateOf("25") }
+    var q3 by remember { mutableStateOf("25") }
+    var q4 by remember { mutableStateOf("35") }
+
+    val amount = baselineAmount.toDoubleOrNull() ?: 0.0
+    val basePct = baselinePercent.toDoubleOrNull() ?: 0.0
+    val annual = if (baselineMode == "الربع الأول") {
+        val p = q1.toDoubleOrNull() ?: 0.0
+        if (p > 0) amount * 100.0 / p else 0.0
+    } else if (basePct > 0) amount * 100.0 / basePct else 0.0
+    val percentages = listOf(q1, q2, q3, q4).map { it.toDoubleOrNull() ?: 0.0 }
+    val totalPct = percentages.sum()
+    val valid = annual > 0 && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01
+    val quarterAmounts = percentages.map { annual * it / 100.0 }
+    val monthAmounts = if (baselineMode == "الشهر الأول") {
+        listOf(
+            amount,
+            ((quarterAmounts[0] - amount) / 2.0).coerceAtLeast(0.0),
+            ((quarterAmounts[0] - amount) / 2.0).coerceAtLeast(0.0)
+        )
+    } else List(3) { quarterAmounts[0] / 3.0 }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Text("إعداد المستهدفات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        Text("حدد نقطة البداية لكل منتج، وسنحسب السنوي والأرباع والشهور تلقائيًا.", modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box {
+            OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
+            DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
+                products.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { product = item; productMenu = false }) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Box {
+            OutlinedButton(onClick = { modeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("طريقة إدخال الأساس: $baselineMode") }
+            DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
+                listOf("الربع الأول", "الشهر الأول").forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { baselineMode = item; modeMenu = false }) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(value = baselineAmount, onValueChange = { baselineAmount = it }, label = { Text(if (baselineMode == "الربع الأول") "مبلغ مستهدف الربع الأول (جنيه)" else "مبلغ مستهدف الشهر الأول (جنيه)") }, modifier = Modifier.fillMaxWidth())
+        if (baselineMode == "الشهر الأول") {
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(value = baselinePercent, onValueChange = { baselinePercent = it }, label = { Text("نسبة الشهر الأول من المستهدف السنوي (%)") }, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("نسب توزيع الأرباع", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text("يجب أن يكون مجموع نسب الأرباع الأربعة 100%.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+        val quarterFields = listOf("الربع الأول" to q1, "الربع الثاني" to q2, "الربع الثالث" to q3, "الربع الرابع" to q4)
+        quarterFields.forEachIndexed { index, pair ->
+            OutlinedTextField(
+                value = pair.second,
+                onValueChange = { value -> when (index) { 0 -> q1 = value; 1 -> q2 = value; 2 -> q3 = value; else -> q4 = value } },
+                label = { Text("نسبة ${pair.first} (%)") },
+                modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+            )
+        }
+        Text("إجمالي النسب: ${moneyFormat.format(totalPct)}%", modifier = Modifier.padding(top = 8.dp), color = if (kotlin.math.abs(totalPct - 100.0) < 0.01) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Text("نتيجة التوزيع — $product", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("المستهدف السنوي: ${moneyFormat.format(annual)} جنيه", modifier = Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                if (!valid) Text("راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                quarterAmounts.forEachIndexed { index, value ->
+                    Text("الربع ${index + 1}: ${moneyFormat.format(value)} جنيه", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
+                    if (index == 0) {
+                        val labels = listOf("الشهر الأول", "الشهر الثاني", "الشهر الثالث")
+                        monthAmounts.forEachIndexed { m, v -> Text("  ${labels[m]}: ${moneyFormat.format(v)} جنيه", fontSize = 13.sp) }
+                    } else {
+                        repeat(3) { m -> Text("  الشهر ${m + 1}: ${moneyFormat.format(value / 3.0)} جنيه", fontSize = 13.sp) }
+                    }
+                }
+            }
+        }
+        Text("يمكن تعديل توزيع أي شهر لاحقًا دون تغيير نسب الأرباع.", modifier = Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    }
+}
