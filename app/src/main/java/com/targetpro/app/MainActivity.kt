@@ -58,7 +58,7 @@ private fun TargetProApp() {
                     TargetPlannerScreen()
                 }
                 tab == 0 -> Dashboard(Modifier.padding(padding))
-                tab == 1 -> SimplePage("الإنجازات", "سجل الصفقات ومراحل الموافقة والصرف")
+                tab == 1 -> AchievementsScreen()
                 tab == 2 -> SimplePage("العملاء", "العملاء المستهدفون والمتابعة والتحويل إلى عميل حالي")
                 tab == 3 -> SimplePage("الفريق والفروع", "إدارة الموظفين ومقارنة الأداء")
                 tab == 4 -> InstallmentsScreen()
@@ -101,8 +101,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             val annual = if (mode == "الشهر الأول" && basePercent > 0) amount * 100.0 / basePercent
                 else if (q1 > 0) amount * 100.0 / q1 else 0.0
             val target = if (countBased) kotlin.math.round(annual).toInt().toDouble() else annual
-            var achievedText by remember(product) { mutableStateOf(prefs.getString("achieved_$product", "0") ?: "0") }
-            val achievedValue = parseLocalizedDouble(achievedText) ?: 0.0
+            val achievedValue = achievedAmountForProduct(context, product)
             val achieved = if (countBased) achievedValue.toInt().coerceAtLeast(0).toDouble() else achievedValue.coerceAtLeast(0.0)
             val ratio = if (target > 0) achieved / target else 0.0
             val percent = if (target > 0) ratio * 100.0 else 0.0
@@ -156,18 +155,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                     }
                     Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                    OutlinedTextField(
-                        value = achievedText,
-                        onValueChange = { raw ->
-                            val normalized = if (countBased) normalizeDigits(raw).substringBefore('.').filter { it in '0'..'9' } else normalizeDigits(raw)
-                            achievedText = normalized
-                            prefs.edit().putString("achieved_$product", normalized).apply()
-                        },
-                        label = { Text(if (countBased) "تحديث عدد المحقق ($unit)" else "تحديث المحقق (جنيه)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                    )
-                    if (countBased) Text("يتم احتساب الأفراد والبطاقات بأعداد صحيحة فقط.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
                 }
             }
         }
