@@ -34,6 +34,7 @@ private fun TargetProApp() {
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
+    var showProducts by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -46,6 +47,10 @@ private fun TargetProApp() {
             } }
         }) { padding ->
             when {
+                showProducts -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showProducts = false }) { Text("رجوع إلى المزيد") }
+                    ProductManagementScreen()
+                }
                 showPlanner -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
                     TargetPlannerScreen()
@@ -56,7 +61,10 @@ private fun TargetProApp() {
                 tab == 3 -> SimplePage("الفريق والفروع", "إدارة الموظفين ومقارنة الأداء")
                 else -> Column(Modifier.padding(padding).padding(18.dp)) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                    Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                        Text("إدارة المنتجات")
+                    }
+                    Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
                     }
                     Text("الأوزان والحوافز والتقارير والنسخ الاحتياطي ستضاف في المراحل التالية.", modifier = Modifier.padding(top = 12.dp))
