@@ -2,7 +2,6 @@ package com.targetpro.app
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +23,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
 @Composable fun TasksScreen() {
  val c= LocalContext.current
  val tasks= remember { mutableStateListOf<WorkTask>().apply{addAll(readTasks(c))} }
+ var editing by remember{mutableStateOf<WorkTask?>(null)}
  var adding by remember{mutableStateOf(false)}
  var showDone by remember{mutableStateOf(false)}
  var pendingDelete by remember{mutableStateOf<WorkTask?>(null)}
@@ -36,6 +36,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
    OutlinedButton(onClick={showDone=!showDone}){Text(if(showDone)"إخفاء المنتهية" else "عرض المنتهية")}
   }
   Text("المفتوحة: ${tasks.count{!it.done}} • المنتهية: ${tasks.count{it.done}}",modifier=Modifier.padding(vertical=8.dp))
+  if(shown.isEmpty()) Text("لا توجد مهام في هذا العرض.",color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(12.dp))
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
    items(shown,key={it.id}) { task ->
     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
@@ -44,23 +45,35 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
      if(task.note.isNotBlank()) Text(task.note)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
       TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
+      TextButton(onClick={editing=task},enabled=!task.done){Text("تعديل")}
       TextButton(onClick={pendingDelete=task}){Text("حذف")}
      }
     }}
    }
   }
  }
- if(adding) TaskDialog(onClose={adding=false}) { title,due,note ->
+ if(adding) TaskDialog(null,onClose={adding=false}) { title,due,note ->
   tasks.add(WorkTask(UUID.randomUUID().toString(),title,due,note,false));saveTasks(c,tasks);adding=false
   Toast.makeText(c,"تم حفظ المهمة",Toast.LENGTH_SHORT).show()
  }
+ editing?.let { task ->
+  TaskDialog(task,onClose={editing=null}) { title,due,note ->
+   val i=tasks.indexOfFirst{it.id==task.id}
+   if(i>=0){tasks[i]=task.copy(title=title,due=due,note=note);saveTasks(c,tasks)}
+   editing=null
+   Toast.makeText(c,"تم تحديث المهمة",Toast.LENGTH_SHORT).show()
+  }
+ }
  pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
 }
-@Composable private fun TaskDialog(onClose:()->Unit,onSave:(String,String,String)->Unit) {
- var title by remember{mutableStateOf("")};var due by remember{mutableStateOf("")};var note by remember{mutableStateOf("")};var error by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=onClose,title={Text("إضافة مهمة")},text={Column(Modifier.heightIn(max=420.dp)) {
-  OutlinedTextField(title,{title=it;error=""},label={Text("عنوان المهمة")})
-  OutlinedTextField(due,{due=it},label={Text("موعد المتابعة (مثال: 25/12/2026)")})
+@Composable private fun TaskDialog(initial:WorkTask?,onClose:()->Unit,onSave:(String,String,String)->Unit) {
+ var title by remember(initial?.id){mutableStateOf(initial?.title.orEmpty())}
+ var due by remember(initial?.id){mutableStateOf(initial?.due.orEmpty())}
+ var note by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())}
+ var error by remember(initial?.id){mutableStateOf("")}
+ AlertDialog(onDismissRequest=onClose,title={Text(if(initial==null)"إضافة مهمة" else "تعديل المهمة")},text={Column(Modifier.heightIn(max=420.dp)) {
+  OutlinedTextField(title,{title=it;error=""},label={Text("عنوان المهمة")},singleLine=true)
+  OutlinedTextField(due,{due=it},label={Text("موعد المتابعة (مثال: 25/12/2026)")},singleLine=true)
   OutlinedTextField(note,{note=it},label={Text("ملاحظات")},minLines=2)
   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={if(title.isBlank())error="اكتب عنوان المهمة" else onSave(title.trim(),due.trim(),note.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=onClose){Text("إلغاء")}})
