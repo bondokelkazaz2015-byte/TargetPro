@@ -26,7 +26,8 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("متابعة العميل من أول فرصة وحتى تحويله إلى عميل حالي.")
-  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}\n  OutlinedTextField(search,{search=it},label={Text("بحث بالاسم أو رقم الهاتف")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
+  OutlinedTextField(search,{search=it},label={Text("بحث بالاسم أو رقم الهاتف")},modifier=Modifier.fillMaxWidth(),singleLine=true)
   Box{OutlinedButton(onClick={menu=true}){Text("المرحلة: $filter ▾")};DropdownMenu(menu,{menu=false}){(listOf("الكل")+stages).forEach{s->DropdownMenuItem(text={Text(s)},onClick={filter=s;menu=false})}}}
   Text("إجمالي العملاء: ${data.size}   •   العملاء الحاليون: ${data.count{it.stage=="عميل حالي"}}",Modifier.padding(vertical=8.dp))
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){lead->
