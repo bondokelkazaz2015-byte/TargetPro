@@ -275,7 +275,15 @@ private fun DisbursementScheduleDialog(
                     }
                 }
                 OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ بداية أول قسط (YYYY-MM-DD)") }, singleLine = true)
-                Text("عدد الأقساط المحسوب تلقائيًا: ${if (count > 0) count else "—"}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text(
+                    if (cycle == "دفعة واحدة") "عدد الأقساط: 1 فقط (دفعة واحدة)"
+                    else "عدد الأقساط المحسوب تلقائيًا: ${if (count > 0) count else "—"}",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+                if (cycle == "دفعة واحدة") {
+                    Text("سيتم إنشاء قسط واحد بتاريخ الاستحقاق المحدد، ولن تُنشأ أي أقساط شهرية أو دورية إضافية.", style = MaterialTheme.typography.bodySmall)
+                }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
@@ -311,7 +319,7 @@ private fun DisbursementScheduleDialog(
                 Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
                 Text("الدورية: $cycle")
                 Text("بداية أول قسط: $date")
-                Text("عدد الأقساط: $count")
+                Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
                 Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
                 (0 until count).forEach { n -> Text("القسط ${n + 1}: ${if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)} — ${englishNumber(amount)} جنيه") }
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
