@@ -221,9 +221,10 @@ private fun AddAchievementDialog(
 private fun DisbursementScheduleDialog(
     record: AchievementRecord,
     onDismiss: () -> Unit,
-    onConfirm: (Double, String, LocalDate, Int) -> Unit
+    onConfirm: (Double, String, LocalDate, Int, String) -> Unit
 ) {
     var amountText by remember(record.id) { mutableStateOf("") }
+    var phoneText by remember(record.id) { mutableStateOf("") }
     var cycle by remember(record.id) { mutableStateOf("شهري") }
     var cycleMenu by remember { mutableStateOf(false) }
     var firstDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
@@ -238,6 +239,7 @@ private fun DisbursementScheduleDialog(
                 Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
                 Text("نوع القرض: ${record.product}")
                 Text("مبلغ القرض المصروف: ${englishNumber(record.amount)} جنيه")
+                OutlinedTextField(phoneText, { phoneText = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم هاتف العميل للاتصال والواتساب") }, singleLine = true)
                 OutlinedTextField(amountText, { amountText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true)
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
@@ -277,6 +279,7 @@ private fun DisbursementScheduleDialog(
             text = { Column {
                 Text("العميل: ${record.customer}")
                 Text("مبلغ القرض: ${englishNumber(record.amount)} جنيه")
+                Text("رقم الهاتف: ${phoneText.ifBlank { "لم يُسجل" }}")
                 Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
                 Text("الدورية: $cycle")
                 Text("بداية أول قسط: $date")
@@ -284,7 +287,7 @@ private fun DisbursementScheduleDialog(
                 Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
-            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count) }) { Text("تأكيد الصرف والحفظ") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim()) }) { Text("تأكيد الصرف والحفظ") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("رجوع للتعديل") } }
         )
     }
