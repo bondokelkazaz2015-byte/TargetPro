@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -117,45 +118,40 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                 percent >= 25 -> "🌱 بداية قوية"
                 else -> "واصل التقدم"
             }
-            Card(Modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(16.dp)) {
-                Column(Modifier.padding(14.dp)) {
+            var expanded by remember(product) { mutableStateOf(false) }
+            Card(Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { expanded = !expanded }, shape = RoundedCornerShape(13.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(product, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(product, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         Text(if (target > 0) "${String.format(java.util.Locale.US, "%.1f", percent)}%" else "لم يسجل بعد",
                             color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f)) {
-                            Text("المستهدف", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text("${englishNumber(target)} $unit", fontWeight = FontWeight.Bold)
+                    Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
+                        Box(Modifier.fillMaxWidth(progress).height(8.dp).background(
+                            Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
+                    }
+                    if (expanded) {
+                        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text("المستهدف", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("${englishNumber(target)} $unit", fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("المحقق", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                                Text("${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                            }
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text("المحقق", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                            Text("${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("المتبقي: ${englishNumber(remaining)} $unit", fontSize = 13.sp)
+                            Text("نسبة التحقيق: ${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("المتبقي: ${englishNumber(remaining)} $unit", fontSize = 13.sp)
-                        Text("نسبة التحقيق: ${String.format(java.util.Locale.US, "%.1f", percent)}%", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(13.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
-                        Box(Modifier.fillMaxWidth(progress).height(13.dp).background(
-                            Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))),
-                            RoundedCornerShape(20.dp)
-                        ))
-                    }
-                    if (percent > 100) {
-                        Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
+                        if (percent > 100) Text("تجاوزت المستهدف بنسبة ${String.format(java.util.Locale.US, "%.1f", percent - 100)}% 🎉",
                             color = Color(0xFF16834A), fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 7.dp))
-                        Box(Modifier.fillMaxWidth().padding(top = 5.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
-                            Box(Modifier.fillMaxWidth(((percent - 100.0) / 100.0).coerceIn(0.0, 1.0).toFloat()).height(8.dp).background(
-                                Brush.horizontalGradient(listOf(Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
-                        }
-                        Text("شريط التجاوز بعد 100%", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
                     }
-                    Text(milestone, color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-
+                    Text(if (expanded) "اضغط لإخفاء التفاصيل" else "اضغط لعرض التفاصيل", fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 5.dp))
                 }
             }
         }
