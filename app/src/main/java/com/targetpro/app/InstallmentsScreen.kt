@@ -48,6 +48,42 @@ private fun cycleMonths(cycle: String): Long = when (cycle) {
 }
 private fun money(value: Double) = String.format(java.util.Locale("en"), "%.2f", value)
 
+private fun phoneDigits(value: String): String = normalizeDigits(value).filter { it in '0'..'9' }
+
+private fun egyptianInternationalPhone(value: String): String? {
+    var digits = phoneDigits(value)
+    if (digits.startsWith("00")) digits = digits.drop(2)
+    if (digits.startsWith("0")) digits = "20" + digits.drop(1)
+    else if (digits.length == 10 && digits.startsWith("1")) digits = "20" + digits
+    return digits.takeIf { it.length in 10..15 }
+}
+
+private fun openPhoneDialer(context: Context, value: String) {
+    val digits = phoneDigits(value)
+    if (digits.length !in 10..15) {
+        Toast.makeText(context, "رقم الهاتف غير صحيح. راجع الرقم أولاً.", Toast.LENGTH_LONG).show()
+        return
+    }
+    try {
+        context.startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", digits, null)))
+    } catch (_: Exception) {
+        Toast.makeText(context, "تعذر فتح شاشة الاتصال على الجهاز.", Toast.LENGTH_LONG).show()
+    }
+}
+
+private fun openWhatsApp(context: Context, value: String) {
+    val international = egyptianInternationalPhone(value)
+    if (international == null) {
+        Toast.makeText(context, "رقم الهاتف غير صحيح. أدخل رقمًا من 10 إلى 15 رقمًا.", Toast.LENGTH_LONG).show()
+        return
+    }
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international")))
+    } catch (_: Exception) {
+        Toast.makeText(context, "تعذر فتح واتساب أو المتصفح. تأكد من وجود تطبيق مناسب.", Toast.LENGTH_LONG).show()
+    }
+}
+
 private fun loadInstallments(context: Context): List<InstallmentEntry> {
     val raw = context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).getString("entries", "") ?: ""
     return raw.lines().mapNotNull { line ->
@@ -228,29 +264,15 @@ fun InstallmentsScreen() {
                                     OutlinedButton(onClick = {
                                         if (item.phone.isBlank()) {
                                             Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
-                                        } else try {
-                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(item.phone)}")))
-                                        } catch (_: Exception) {
-                                            Toast.makeText(context, "تعذر فتح تطبيق الاتصال على الجهاز", Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            openPhoneDialer(context, item.phone)
                                         }
                                     }, modifier = Modifier.weight(1f)) { Text("اتصال") }
                                     OutlinedButton(onClick = {
-                                        val digits = item.phone.filter { it.isDigit() }.let { if (it.startsWith("00")) it.drop(2) else it }
-                                        if (digits.isBlank()) {
+                                        if (item.phone.isBlank()) {
                                             Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
                                         } else {
-                                            val international = when {
-                                                digits.startsWith("20") -> digits
-                                                digits.startsWith("0") -> "20" + digits.drop(1)
-                                                digits.length == 10 && digits.startsWith("1") -> "20" + digits
-                                                else -> digits
-                                            }
-                                            try {
-                                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$international"))
-                                                context.startActivity(intent)
-                                            } catch (_: Exception) {
-                                                Toast.makeText(context, "تعذر فتح واتساب. تأكد من تثبيته وصحة الرقم.", Toast.LENGTH_LONG).show()
-                                            }
+                                            openWhatsApp(context, item.phone)
                                         }
                                     }, modifier = Modifier.weight(1f)) { Text("واتساب") }
                                 }
