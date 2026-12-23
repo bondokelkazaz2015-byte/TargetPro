@@ -69,6 +69,7 @@ fun addAchievementFromCustomer(
     }
     if (existingIndex >= 0) {
         val old = records[existingIndex]
+        if (old.status == "محقق" || old.status == "تم الصرف") return false
         if (old.status == "قيد الإجراء" && status == "محقق") {
             records[existingIndex] = old.copy(status = "محقق")
             saveAchievementRecords(context, records)
