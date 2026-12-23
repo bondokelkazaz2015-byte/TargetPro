@@ -226,6 +226,9 @@ private fun writePdf(c:Context,uri:Uri){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع والشهادات")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
  var selectedEmployee by remember{mutableStateOf("كل الموظفين")};var selectedBranch by remember{mutableStateOf("كل الفروع")}
+ val currentQuarter=((LocalDate.now().monthValue-1)/3)+1
+ var selectedPeriod by remember{mutableIntStateOf(currentQuarter)};var periodMenu by remember{mutableStateOf(false)}
+ val quarterFilter=selectedPeriod.takeIf{it!=0};val periodLabel=if(selectedPeriod==0)"إجمالي السنة" else "الربع $selectedPeriod"
  var employeeMenu by remember{mutableStateOf(false)};var branchMenu by remember{mutableStateOf(false)}
  val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
  val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
@@ -235,9 +238,12 @@ private fun writePdf(c:Context,uri:Uri){
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri);recordAudit(c,"تقرير","XLSX","تصدير","الملف","","TargetPro-Report.xlsx");Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
- val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch)
+ val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch,quarterFilter)
+ val pendingAmount=pendingAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch,quarterFilter)
+ val pendingIncentive=if(group=="بطاقات الائتمان")pendingAmount*rateValue else pendingAmount*rateValue/1_000_000.0
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
- val totalActualIncentive=availableIncentiveGroups.sumOf { g -> achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
+ val totalActualIncentive=availableIncentiveGroups.sumOf { g -> achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch,quarterFilter) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
+ val totalPendingIncentive=availableIncentiveGroups.sumOf { g -> pendingAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch,quarterFilter) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -250,6 +256,7 @@ private fun writePdf(c:Context,uri:Uri){
   Text("تصفية الحوافز حسب الموظف والفرع",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
   Box{OutlinedButton(onClick={employeeMenu=true},Modifier.fillMaxWidth()){Text("الموظف: $selectedEmployee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employeeOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedEmployee=option;employeeMenu=false})}}}
   Box{OutlinedButton(onClick={branchMenu=true},Modifier.fillMaxWidth()){Text("الفرع: $selectedBranch")};DropdownMenu(branchMenu,{branchMenu=false}){branchOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedBranch=option;branchMenu=false})}}}
+  Box{OutlinedButton(onClick={periodMenu=true},Modifier.fillMaxWidth()){Text("الفترة: $periodLabel ▾")};DropdownMenu(periodMenu,{periodMenu=false}){listOf(1,2,3,4,0).forEach{period->DropdownMenuItem(text={Text(if(period==0)"إجمالي السنة" else "الربع $period")},onClick={selectedPeriod=period;periodMenu=false})}}}
   Box{OutlinedButton(onClick={periodMenu=true},Modifier.fillMaxWidth()){Text("الفترة: $periodLabel ▾")};DropdownMenu(periodMenu,{periodMenu=false}){listOf(1,2,3,4,0).forEach{period->DropdownMenuItem(text={Text(if(period==0)"إجمالي السنة" else "الربع $period")},onClick={selectedPeriod=period;periodMenu=false})}}}
   Text("الحافز المعروض أدناه للفترة المحددة، وفق الموظف والفرع المختارين أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
