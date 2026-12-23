@@ -193,11 +193,8 @@ fun pendingAmountForIncentiveGroupByAttribution(context: Context, group: String,
 
 fun achievedAmountForIncentiveGroup(context: Context, group: String): Double {
     val products = when (group) {
-        "الودائع والشهادات" -> listOf("الودائع والشهادات")
-        "القروض المضمونة" -> listOf("القروض المضمنة")
-        "القروض غير المضمونة" -> listOf("القروض غير المضمنة")
-        "القروض الزراعية" -> listOf("القروض الزراعية")
-        "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
+        "الودائع" -> listOf("الودائع والشهادات")
+        "المبيعات" -> listOf("القروض المضمنة", "القروض غير المضمنة", "القروض متناهية الصغر")
         "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
         else -> emptyList()
     }
