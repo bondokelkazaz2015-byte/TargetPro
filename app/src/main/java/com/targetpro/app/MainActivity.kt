@@ -60,7 +60,7 @@ private fun TargetProApp() {
             when {
                 showAudit -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showAudit = false }) { Text("رجوع إلى المزيد") }
-                    AuditLogScreen()
+                    AuditLogScreen(Modifier.weight(1f))
                 }
                 showTasks -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }
