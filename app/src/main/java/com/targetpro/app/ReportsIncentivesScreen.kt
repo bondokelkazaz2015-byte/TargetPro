@@ -40,23 +40,35 @@ private fun csvText(c:Context):String{
  return (listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows).joinToString("\n"){row->row.joinToString(","){v->"\""+v.replace("\"","\"\"")+"\""}}
 }
 private fun writePdf(c:Context,uri:Uri){
- val doc=PdfDocument();val page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,1).create());val paint=Paint().apply{textSize=15f;isAntiAlias=true}
- var y=48f;page.canvas.drawText("Target Pro - Annual Performance Report",32f,y,paint);y+=32
- page.canvas.drawText("Date: ${LocalDate.now()}",32f,y,paint);y+=30
- page.canvas.drawText("Product | Target | Achieved | Remaining | %",32f,y,paint);y+=26
- reportRows(c).forEach{row->
-  if(y>800)return@forEach
-  val line="${row[0]} | ${row[1].take(9)} | ${row[2].take(9)} | ${row[3].take(9)} | ${row[4]}%"
-  page.canvas.drawText(line.take(95),32f,y,paint);y+=23
+ val doc=PdfDocument()
+ val rows=reportRows(c)
+ val paint=Paint().apply{textSize=13f;isAntiAlias=true}
+ var pageNumber=0
+ var page:PdfDocument.Page?=null
+ var y=0f
+ fun startPage(){
+  pageNumber++
+  page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNumber).create())
+  y=48f
+  page!!.canvas.drawText("Target Pro - Annual Performance Report",32f,y,paint);y+=32
+  page!!.canvas.drawText("Date: ${LocalDate.now()}",32f,y,paint);y+=30
+  page!!.canvas.drawText("Product | Target | Achieved | Remaining | %",32f,y,paint);y+=26
  }
- doc.finishPage(page)
+ fun finishPage(){page?.let{doc.finishPage(it)};page=null}
+ startPage()
+ rows.forEach{row->
+  if(y>790f){finishPage();startPage()}
+  val line="${row[0]} | ${row[1].take(9)} | ${row[2].take(9)} | ${row[3].take(9)} | ${row[4]}%"
+  page!!.canvas.drawText(line.take(95),32f,y,paint);y+=23
+ }
+ finishPage()
  c.contentResolver.openOutputStream(uri)?.use{doc.writeTo(it)}
  doc.close()
 }
 @Composable fun ReportsIncentivesScreen(){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};var rate by remember(group){mutableStateOf(prefs.getString("rate_$group","0").orEmpty())};var menu by remember{mutableStateOf(false)}
- val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
+ val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
  val actualAmount=achievedAmountForIncentiveGroup(c,group)
