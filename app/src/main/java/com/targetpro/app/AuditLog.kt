@@ -29,13 +29,15 @@ fun recordAudit(
     context:Context, entity:String, entityId:String="", action:String,
     field:String="", oldValue:String="", newValue:String="",
     actor:String="", branch:String=""
-) {
+): Boolean {
     val prefs=context.getSharedPreferences("target_pro_audit",Context.MODE_PRIVATE)
     val entry=AuditEntry(UUID.randomUUID().toString(),System.currentTimeMillis(),entity,entityId,action,field,oldValue,newValue,actor,branch)
     val row=listOf(entry.id,entry.timestamp.toString(),entry.entity,entry.entityId,entry.action,entry.field,entry.oldValue,entry.newValue,entry.actor,entry.branch).joinToString("|"){enc(it)}
     val rows=prefs.getString("entries","").orEmpty().lineSequence().filter{it.isNotBlank()}.toMutableList()
     rows.add(0,row)
-    prefs.edit().putString("entries",rows.take(2000).joinToString("\n")).apply()
+    val serialized=rows.take(2000).joinToString("\n")
+    return prefs.edit().putString("entries",serialized).commit() &&
+        prefs.getString("entries",null)==serialized
 }
 
 private fun readAudit(context:Context):List<AuditEntry> =
