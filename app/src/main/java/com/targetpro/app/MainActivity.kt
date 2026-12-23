@@ -176,7 +176,7 @@ private fun TargetProApp() {
                 confirmButton = {
                     TextButton(onClick = {
                         showExitConfirmation = false
-                        finish()
+                        (securityContext as? android.app.Activity)?.finish()
                     }) { Text("خروج", color = MaterialTheme.colorScheme.error) }
                 },
                 dismissButton = {
