@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -144,7 +145,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={recordAudit(c,"عميل",lead.id,"حذف","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"");data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
- var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
+ var n by rememberSaveable(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by rememberSaveable(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by rememberSaveable(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by rememberSaveable(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
  val context=LocalContext.current
  val contactPicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
   if(result.resultCode==android.app.Activity.RESULT_OK){
@@ -178,15 +179,15 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val prefs=remember{context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)}
  val custom=(prefs.getString("custom_products","").orEmpty().split("\n","\\n").filter{it.isNotBlank()})
  val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+custom).distinct()
- var product by remember(lead.id){mutableStateOf(lead.product)}
- var phone by remember(lead.id){mutableStateOf(lead.phone)}
+ var product by rememberSaveable(lead.id){mutableStateOf(lead.product)}
+ var phone by rememberSaveable(lead.id){mutableStateOf(lead.phone)}
  val employee = ""
  val branch = ""
- var amountText by remember(lead.id){mutableStateOf("")}
- var date by remember(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
- var duration by remember(lead.id){mutableStateOf("12")}
- var cycle by remember(lead.id){mutableStateOf("شهري")}
- var installment by remember(lead.id){mutableStateOf("")}
+ var amountText by rememberSaveable(lead.id){mutableStateOf("")}
+ var date by rememberSaveable(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
+ var duration by rememberSaveable(lead.id){mutableStateOf("12")}
+ var cycle by rememberSaveable(lead.id){mutableStateOf("شهري")}
+ var installment by rememberSaveable(lead.id){mutableStateOf("")}
  var productMenu by remember{mutableStateOf(false)}
  var cycleMenu by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
