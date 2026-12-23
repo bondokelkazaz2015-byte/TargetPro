@@ -153,7 +153,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
    isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
-   else->save(product,phone.trim(),a,date.trim(),if(isLoan)d?:0 else 0,if(isLoan)cycle else "",if(isLoan)parseLocalizedDouble(installment)?:0.0)
+   else->save(product,phone.trim(),a,date.trim(),if(isLoan)d?:0 else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0)
   }
  }){Text("تسجيل الإنجاز ومتابعة المرحلة")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
 }
