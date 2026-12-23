@@ -18,7 +18,7 @@ private fun readTasks(c:Context):List<WorkTask> = c.getSharedPreferences("target
  val p=line.split("~"); if(p.size==5) WorkTask(p[0],p[1],p[2],p[3],p[4]=="1") else null
 }.toList()
 private fun saveTasks(c:Context,tasks:List<WorkTask>) {
- c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," "),it.due.replace("~"," "),it.note.replace("~"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
+ c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," ").replace("\r"," ").replace("\n"," "),it.due.replace("~"," ").replace("\r"," ").replace("\n"," "),it.note.replace("~"," ").replace("\r"," ").replace("\n"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
 }
 @Composable fun TasksScreen() {
  val c= LocalContext.current
