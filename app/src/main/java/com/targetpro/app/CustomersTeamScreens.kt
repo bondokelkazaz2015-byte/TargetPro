@@ -257,7 +257,11 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
    Card(Modifier.fillMaxWidth().clickable{open=!open}){Column(Modifier.padding(12.dp)){
     Text(s.name,fontWeight=FontWeight.Bold);Text("الفرع: ${s.branch} • ${s.title}")
     if(open){val t=s.target.toDoubleOrNull()?:0.0;val a=s.done.toDoubleOrNull()?:0.0
-     Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
+     val attributed=achievedByProductForStaff(c,s.name,s.branch)
+     Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق المدخل يدويًا: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز اليدوية: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
+     Text("الإنجازات المسجلة باسم الموظف:",fontWeight=FontWeight.SemiBold,modifier=Modifier.padding(top=8.dp))
+     if(attributed.isEmpty())Text("لا توجد إنجازات مرتبطة بهذا الموظف حتى الآن.",style=MaterialTheme.typography.bodySmall)
+     else attributed.toSortedMap().forEach{(product,value)->Text("$product: ${englishNumber(value)} ${if(product=="بطاقات الائتمان"||product=="العملاء الجدد")"عدد" else "جنيه"}",style=MaterialTheme.typography.bodySmall)}
      TextButton(onClick={editingStaff=s}){Text("تعديل البيانات")}
      TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
     }
