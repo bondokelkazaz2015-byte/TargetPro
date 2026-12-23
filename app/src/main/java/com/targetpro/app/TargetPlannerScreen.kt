@@ -25,7 +25,7 @@ fun TargetPlannerScreen() {
     val products = remember {
         mutableStateListOf<String>().apply {
             addAll(builtInProducts)
-            addAll(prefs.getString("custom_products", "")!!.split("\n").filter { it.isNotBlank() && it !in builtInProducts })
+            addAll(prefs.getString("custom_products", "")!!.split("\n", "\\n").filter { it.isNotBlank() && it !in builtInProducts })
         }
     }
     var product by remember { mutableStateOf(products.first()) }
