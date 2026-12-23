@@ -300,7 +300,7 @@ private fun AddAchievementDialog(
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
-    val customProducts = remember { (prefs.getString("custom_products", "") ?: "").split("\n").filter { it.isNotBlank() } }
+    val customProducts = remember { (prefs.getString("custom_products", "") ?: "").split("\n", "\\n").filter { it.isNotBlank() } }
     val products = loanProducts + directProducts + "بطاقات الائتمان" + customProducts.filter { it !in loanProducts && it !in directProducts && it != "بطاقات الائتمان" }
     var product by remember { mutableStateOf(loanProducts.first()) }
     var customer by remember { mutableStateOf("") }
