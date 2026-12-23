@@ -153,7 +153,7 @@ private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
 }
 
 @Composable
-fun InstallmentsScreen() {
+fun InstallmentsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val entries = remember { mutableStateListOf<InstallmentEntry>().apply { addAll(loadInstallments(context)) } }
     var notificationsAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
@@ -200,7 +200,7 @@ fun InstallmentsScreen() {
     }
     val overdueCount = visible.count { it.value.dueDate.isBefore(today) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
         Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("استخدم الفلاتر لعرض الأقساط النشطة أو المسددة بالكامل.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
         if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed) {
