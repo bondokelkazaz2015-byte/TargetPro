@@ -102,7 +102,7 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
 
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) {
     val raw = entries.joinToString("\n") {
-        "${it.customer.replace("~", " ")}~${it.phone.replace("~", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\n", " ")}~${it.loanType.replace("~", " ")}"
+        "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}"
     }
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
 }
