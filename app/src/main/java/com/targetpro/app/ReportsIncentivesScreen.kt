@@ -252,9 +252,9 @@ private fun writePdf(c:Context,uri:Uri){
   Box{OutlinedButton(onClick={branchMenu=true},Modifier.fillMaxWidth()){Text("الفرع: $selectedBranch")};DropdownMenu(branchMenu,{branchMenu=false}){branchOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedBranch=option;branchMenu=false})}}}
   Text("الحافز المعروض أدناه سيُحسب وفق الإنجازات المسجلة باسم الموظف والفرع المحددين، أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
-  Text("إعداد قيمة الحافز مقابل المحقق",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+  Text("قيمة الحافز بالجنيه مقابل قيمة المحقق بالجنيه",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
   Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){availableIncentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
-  OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text(if(group=="بطاقات الائتمان")"قيمة الحافز بالجنيه لكل بطاقة" else "قيمة الحافز بالجنيه لكل 1,000,000 جنيه محقق")},modifier=Modifier.fillMaxWidth())
+  OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text(if(group=="بطاقات الائتمان")"قيمة الحافز بالجنيه مقابل كل بطاقة" else "قيمة الحافز بالجنيه مقابل كل مليون جنيه محقق")},modifier=Modifier.fillMaxWidth())
   Text("مثال: 5,000 جنيه لكل مليون ودائع، و6,000 جنيه لكل مليون قروض.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Button(onClick={val r=parseLocalizedDouble(rate);if(r==null||r<0)Toast.makeText(c,"أدخل قيمة حافز صحيحة",Toast.LENGTH_SHORT).show()else{val previous=prefs.getString("rewardPerMillion_$group","").orEmpty();prefs.edit().putString("rewardPerMillion_$group",r.toString()).apply();recordAudit(c,"حوافز",group,"تعديل قيمة الحافز","قيمة الحافز",previous,r.toString());Toast.makeText(c,"تم حفظ قيمة حافز $group",Toast.LENGTH_SHORT).show()}},Modifier.fillMaxWidth()){Text("حفظ قيمة الحافز")}
   HorizontalDivider(Modifier.padding(vertical=18.dp))
@@ -263,7 +263,7 @@ private fun writePdf(c:Context,uri:Uri){
   Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
    Text("الحافز المتوقع",style=MaterialTheme.typography.labelLarge)
    Text("${englishNumber((principal*rateValue/(if(group=="بطاقات الائتمان")1.0 else 1_000_000.0)).coerceAtLeast(0.0))} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
-   Text(if(group=="بطاقات الائتمان")"على أساس ${englishNumber(rateValue)} جنيه حافز لكل بطاقة." else "على أساس ${englishNumber(rateValue)} جنيه حافز لكل مليون جنيه محقق.")
+   Text(if(group=="بطاقات الائتمان")"على أساس ${englishNumber(rateValue)} جنيه حافز لكل بطاقة." else "المعادلة: (قيمة المحقق بالجنيه ÷ 1,000,000) × قيمة الحافز بالجنيه (${englishNumber(rateValue)} لكل مليون). ")
   }}
   Card(Modifier.fillMaxWidth().padding(top=12.dp)){Column(Modifier.padding(14.dp)){
    Text("الحافز المحسوب من المحققات المسجلة فعليًا",fontWeight=FontWeight.Bold)
