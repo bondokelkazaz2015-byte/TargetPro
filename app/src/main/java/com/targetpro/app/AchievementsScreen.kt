@@ -232,6 +232,7 @@ fun AchievementsScreen() {
                 records.add(record)
                 saveAchievementRecords(context, records)
                 syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
+                recordCustomerInteraction(context, customer.trim(), phone.trim(), "تسجيل عملية جديدة", product + " • الحالة: " + status + " • المبلغ/العدد: " + englishNumber(amount) + " • التاريخ: " + operationDate + " • الموظف: " + employee + " • الفرع: " + branch)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
                 showAdd = false
             }
@@ -277,6 +278,7 @@ fun AchievementsScreen() {
                         records[index] = records[index].copy(status = newStatus)
                         saveAchievementRecords(context, records)
                         syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
+                        recordCustomerInteraction(context, record.customer, record.phone, "تعديل حالة العملية", record.product + " • من الحالة «" + record.status + "» إلى «" + newStatus + "» • المبلغ/العدد: " + englishNumber(record.amount))
                         Toast.makeText(context, when (newStatus) { "محقق" -> "تم تأكيد الإنجاز"; "تم الصرف" -> "تم الصرف وإضافة الإنجاز تلقائيًا"; else -> "تم رفض الطلب" }, Toast.LENGTH_SHORT).show()
                     }
                     selectedRecord = null
