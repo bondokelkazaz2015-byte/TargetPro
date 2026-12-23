@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 private val reportProducts=listOf("العملاء الجدد","القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان")
 private val incentiveGroups=listOf("الودائع والشهادات","القروض المضمونة","القروض غير المضمونة","القروض الزراعية","القروض متناهية الصغر","بطاقات الائتمان")
@@ -41,6 +43,76 @@ private fun csvText(c:Context):String{
  val attribution=listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية"))+achievementAttributionRows(c)
  return (summary+listOf(emptyList())+listOf(listOf("تفصيل الإنجازات حسب الموظف والفرع"))+attribution).joinToString("\n"){row->row.joinToString(","){v->"\"" + v.replace("\"","\"\"") + "\""}}
 }
+private fun xmlEscape(value: String): String = value
+ .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+ .replace("\"", "&quot;").replace("'", "&apos;")
+
+private fun excelColumn(index: Int): String {
+ var n = index + 1
+ var result = ""
+ while (n > 0) {
+  val remainder = (n - 1) % 26
+  result = ('A'.code + remainder).toChar() + result
+  n = (n - 1) / 26
+ }
+ return result
+}
+
+private fun worksheetXml(rows: List<List<String>>): String {
+ val body = rows.mapIndexed { rowIndex, row ->
+  val cells = row.mapIndexed { columnIndex, value ->
+   val ref = "${excelColumn(columnIndex)}${rowIndex + 1}"
+   val number = value.toDoubleOrNull()
+   if (number != null && number.isFinite()) {
+    "<c r=\"$ref\"><v>$number</v></c>"
+   } else {
+    "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${xmlEscape(value)}</t></is></c>"
+   }
+  }.joinToString("")
+  "<row r=\"${rowIndex + 1}\">$cells</row>"
+ }.joinToString("")
+ return """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$body</sheetData></worksheet>"""
+}
+
+private fun writeXlsx(c: Context, uri: Uri) {
+ val summary = listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز")) + reportRows(c)
+ val details = listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية")) + achievementAttributionRows(c)
+ val entries = linkedMapOf(
+  "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>""",
+  "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>""",
+  "xl/workbook.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="ملخص الأداء" sheetId="1" r:id="rId1"/><sheet name="تفصيل الموظفين والفروع" sheetId="2" r:id="rId2"/></sheets></workbook>""",
+  "xl/_rels/workbook.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+</Relationships>""",
+  "xl/worksheets/sheet1.xml" to worksheetXml(summary),
+  "xl/worksheets/sheet2.xml" to worksheetXml(details)
+ )
+ c.contentResolver.openOutputStream(uri)?.use { output ->
+  ZipOutputStream(output).use { zip ->
+   entries.forEach { (name, content) ->
+    zip.putNextEntry(ZipEntry(name))
+    zip.write(content.toByteArray(Charsets.UTF_8))
+    zip.closeEntry()
+   }
+  }
+ } ?: throw IllegalStateException("تعذر فتح ملف التصدير")
+}
+
 private fun writePdf(c:Context,uri:Uri){
  val doc=PdfDocument()
  val rows=reportRows(c)
@@ -87,6 +159,7 @@ private fun writePdf(c:Context,uri:Uri){
  val availableIncentiveGroups=incentiveGroups+customIncentiveProducts
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
+ val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri);Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
  val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch)
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
@@ -95,7 +168,8 @@ private fun writePdf(c:Context,uri:Uri){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
   Text("تصدير التقارير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
-  Button(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel (CSV)")}
+  Button(onClick={xlsxLauncher.launch("TargetPro-Report.xlsx")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel XLSX")}
+  OutlinedButton(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth()){Text("تصدير CSV")}
   OutlinedButton(onClick={pdfLauncher.launch("TargetPro-Report.pdf")},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
   Text("يشمل التقرير المستهدف السنوي والمحقق والمتبقي ونسبة الإنجاز لكل منتج.",style=MaterialTheme.typography.bodySmall)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
