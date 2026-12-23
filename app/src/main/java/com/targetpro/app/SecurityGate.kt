@@ -87,7 +87,7 @@ fun SecurityGate(content: @Composable () -> Unit) {
 
     LaunchedEffect(enabled, retry, isForeground) {
         if (enabled && isForeground && !unlocked && activity != null) {
-            val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
             val prompt = BiometricPrompt(
                 activity,
@@ -126,7 +126,7 @@ fun SecurityGate(content: @Composable () -> Unit) {
         ) {
             Text("التطبيق محمي", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "افتح القفل بالبصمة أو الوجه أو رمز قفل الهاتف.",
+                "افتح القفل ببصمة الإصبع أو التعرّف على الوجه (إذا كان مدعومًا على جهازك) أو رمز قفل الهاتف.",
                 modifier = Modifier.padding(top = 8.dp)
             )
             if (error.isNotBlank()) {
