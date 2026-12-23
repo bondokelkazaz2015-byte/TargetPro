@@ -79,7 +79,7 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
             Text("عدد السجلات: ${filtered.size}")
             Row {
                 TextButton(onClick={refresh++}){Text("تحديث")}
-                TextButton(onClick={ { shareAuditCsv(context,filtered) } },enabled=filtered.isNotEmpty()){Text("تصدير CSV")}
+                TextButton(onClick={ shareAuditCsv(context,filtered) },enabled=filtered.isNotEmpty()){Text("تصدير CSV")}
             }
         }
         if(filtered.isEmpty()) Text("لا توجد تغييرات مسجلة حتى الآن.",modifier=Modifier.padding(top=16.dp))
