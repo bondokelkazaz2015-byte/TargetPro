@@ -39,7 +39,7 @@ private fun reportRows(c:Context):List<List<String>>{
 }
 private fun periodReportRows(c:Context):List<List<String>>{
  val prefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
- val products=reportProducts+(prefs.getString("custom_products","").orEmpty().split("\\n").filter{it.isNotBlank()&&it !in reportProducts})
+ val products=reportProducts+(prefs.getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()&&it !in reportProducts})
  val year=LocalDate.now().year
  val records=loadAchievementRecords(c).filter{it.status=="تم الصرف"||it.status=="محقق"}.mapNotNull{record->
   try{val date=LocalDate.parse(record.date);if(date.year==year)Triple(record.product,date.monthValue,record.amount)else null}catch(_:Exception){null}
