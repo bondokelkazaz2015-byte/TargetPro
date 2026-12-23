@@ -62,12 +62,12 @@ private data class Staff(val id:String,val name:String,val branch:String,val tit
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ")}}).apply()}
 @Composable fun TeamScreen(){
- val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)};var pendingDeleteStaff by remember{mutableStateOf<Staff?>(null)}
- val branches=listOf("كل الفروع")+data.map{it.branch}.distinct();val shown=data.filter{branch=="كل الفروع"||it.branch==branch}
+ val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var editingStaff by remember{mutableStateOf<Staff?>(null)};var searchStaff by remember{mutableStateOf("")};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)};var pendingDeleteStaff by remember{mutableStateOf<Staff?>(null)}
+ val branches=listOf("كل الفروع")+data.map{it.branch}.distinct();val shown=data.filter{(branch=="كل الفروع"||it.branch==branch)&&(searchStaff.isBlank()||it.name.contains(searchStaff,true)||it.title.contains(searchStaff,true))}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة الفريق والفروع",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("سجل الموظفين والفروع وقارن المستهدف بالمحقق.")
-  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة موظف")}
+  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة موظف")}\n  OutlinedTextField(searchStaff,{searchStaff=it},label={Text("بحث بالاسم أو الوظيفة")},modifier=Modifier.fillMaxWidth(),singleLine=true)
   Box{OutlinedButton(onClick={menu=true}){Text("الفرع: $branch")};DropdownMenu(menu,{menu=false}){branches.forEach{b->DropdownMenuItem(text={Text(b)},onClick={branch=b;menu=false})}}}
   Text("الموظفون: ${data.size}  •  الفروع: ${(branches.size-1)}",Modifier.padding(vertical=8.dp))
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){s->
@@ -76,17 +76,17 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
     Text(s.name,fontWeight=FontWeight.Bold);Text("الفرع: ${s.branch} • ${s.title}")
     if(open){val t=s.target.toDoubleOrNull()?:0.0;val a=s.done.toDoubleOrNull()?:0.0
      Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
-     TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
+     TextButton(onClick={editingStaff=s}){Text("تعديل البيانات")}\n     TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
     }
    }}
   }}
  }
- if(add) StaffDialog({add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}
+ if(add) StaffDialog(null,{add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}\n editingStaff?.let{staff->StaffDialog(staff,{editingStaff=null}){n,b,t,tar,done->val i=data.indexOfFirst{it.id==staff.id};if(i>=0){data[i]=staff.copy(name=n,branch=b,title=t,target=tar,done=done);writeStaff(c,data)};editingStaff=null;Toast.makeText(c,"تم تحديث بيانات الموظف",Toast.LENGTH_SHORT).show()}}
  pendingDeleteStaff?.let { staff -> AlertDialog(onDismissRequest={pendingDeleteStaff=null},title={Text("تأكيد حذف الموظف")},text={Text("هل تؤكد حذف ${staff.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==staff.id};writeStaff(c,data);pendingDeleteStaff=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteStaff=null}){Text("إلغاء")}}) }
 }
-@Composable private fun StaffDialog(close:()->Unit,save:(String,String,String,String,String)->Unit){
- var n by remember{mutableStateOf("")};var b by remember{mutableStateOf("")};var t by remember{mutableStateOf("موظف")};var tar by remember{mutableStateOf("")};var done by remember{mutableStateOf("")};var err by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text("إضافة موظف")},text={Column(Modifier.heightIn(max=450.dp)){
+@Composable private fun StaffDialog(initial:Staff?,close:()->Unit,save:(String,String,String,String,String)->Unit){
+ var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var b by remember(initial?.id){mutableStateOf(initial?.branch.orEmpty())};var t by remember(initial?.id){mutableStateOf(initial?.title ?: "موظف")};var tar by remember(initial?.id){mutableStateOf(initial?.target.orEmpty())};var done by remember(initial?.id){mutableStateOf(initial?.done.orEmpty())};var err by remember{mutableStateOf("")}
+ AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة موظف" else "تعديل بيانات الموظف")},text={Column(Modifier.heightIn(max=450.dp)){
   OutlinedTextField(n,{n=it},label={Text("اسم الموظف")});OutlinedTextField(b,{b=it},label={Text("الفرع")});OutlinedTextField(t,{t=it},label={Text("الوظيفة / الدور")})
   OutlinedTextField(tar,{tar=normalizeDigits(it)},label={Text("المستهدف بالجنيه")});OutlinedTextField(done,{done=normalizeDigits(it)},label={Text("المحقق بالجنيه")});if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={val x=tar.toDoubleOrNull()?:0.0;val y=done.toDoubleOrNull()?:0.0;if(n.isBlank()||b.isBlank())err="أدخل اسم الموظف والفرع." else if(x<0||y<0)err="المبالغ غير صحيحة." else save(n.trim(),b.trim(),t.trim(),x.toString(),y.toString())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
