@@ -32,6 +32,8 @@ fun ProductManagementScreen() {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var archiveName by remember { mutableStateOf<String?>(null) }
+    val archivedProducts = remember(refresh) { prefs.getString("archived_custom_products", "").orEmpty().split("\n", "\\n").filter { it.isNotBlank() && it !in fixedProducts } }
+    var restoreName by remember { mutableStateOf<String?>(null) }
     var pendingName by remember { mutableStateOf<String?>(null) }
     var confirmEditorSave by remember { mutableStateOf(false) }
 
@@ -57,6 +59,17 @@ fun ProductManagementScreen() {
                         }
                         IconButton(onClick = { archiveName = item }) {
                             Icon(Icons.Default.Archive, contentDescription = "إخفاء")
+                        }
+                    }
+                }
+            }
+            if (archivedProducts.isNotEmpty()) {
+                item { Text("المنتجات المخفية (بياناتها وتقاريرها محفوظة)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp)) }
+                items(archivedProducts, key = { "archived_$it" }) { item ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(item, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { restoreName = item }) { Text("استعادة") }
                         }
                     }
                 }
@@ -136,7 +149,8 @@ fun ProductManagementScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     val updated = customProducts.filterNot { it == item }
-                    prefs.edit().putString("custom_products", updated.joinToString("\n")).apply()
+                    val archived = (archivedProducts + item).distinct()
+                    prefs.edit().putString("custom_products", updated.joinToString("\n")).putString("archived_custom_products", archived.joinToString("\n")).apply()
                     recordAudit(context,"منتج",item,"إخفاء","الحالة","ظاهر","مخفي")
                     refresh++
                     archiveName = null
@@ -144,6 +158,25 @@ fun ProductManagementScreen() {
                 }) { Text("إخفاء") }
             },
             dismissButton = { TextButton(onClick = { archiveName = null }) { Text("إلغاء") } }
+        )
+    }
+    restoreName?.let { item ->
+        AlertDialog(
+            onDismissRequest = { restoreName = null },
+            title = { Text("استعادة المنتج؟") },
+            text = { Text("سيعود «$item» إلى قوائم إضافة المستهدفات والإنجازات والعملاء، مع الاحتفاظ بكل بياناته السابقة.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val active = (customProducts + item).distinct()
+                    val archived = archivedProducts.filterNot { it == item }
+                    prefs.edit().putString("custom_products", active.joinToString("\n")).putString("archived_custom_products", archived.joinToString("\n")).apply()
+                    recordAudit(context, "منتج", item, "استعادة", "الحالة", "مخفي", "ظاهر")
+                    refresh++
+                    restoreName = null
+                    Toast.makeText(context, "تمت استعادة المنتج", Toast.LENGTH_SHORT).show()
+                }) { Text("استعادة") }
+            },
+            dismissButton = { TextButton(onClick = { restoreName = null }) { Text("إلغاء") } }
         )
     }
 }
