@@ -129,7 +129,7 @@ fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String
         "القروض الزراعية" -> listOf("القروض الزراعية")
         "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
         "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
-        else -> emptyList()
+        else -> listOf(group)
     }
     val year = LocalDate.now().year
     return loadAchievementRecords(context).filter { record ->
