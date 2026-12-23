@@ -62,12 +62,22 @@ fun addAchievementFromCustomer(
 ): Boolean {
     val records = loadAchievementRecords(context).toMutableList()
     val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
-    val duplicate = records.any { old ->
+    val existingIndex = records.indexOfFirst { old ->
         old.product == product && old.date == operationDate && old.amount == amount && old.status != "مرفوض" &&
             ((normalizedPhone.isNotBlank() && normalizeDigits(old.phone).filter { it.isDigit() }.takeLast(10) == normalizedPhone) ||
                 old.customer.trim().equals(customer.trim(), ignoreCase = true))
     }
-    if (duplicate) return false
+    if (existingIndex >= 0) {
+        val old = records[existingIndex]
+        if (old.status == "قيد الإجراء" && status == "محقق") {
+            records[existingIndex] = old.copy(status = "محقق")
+            saveAchievementRecords(context, records)
+            syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, "محقق")
+            return true
+        }
+        syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, old.status)
+        return true
+    }
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
         installmentAmount, cycle, "", 0, durationMonths, phone.trim()))
     saveAchievementRecords(context, records)
