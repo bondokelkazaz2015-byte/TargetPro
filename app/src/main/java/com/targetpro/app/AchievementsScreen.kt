@@ -36,7 +36,9 @@ private data class AchievementRecord(
     val firstInstallmentDate: String = "",
     val installmentCount: Int = 0,
     val loanDurationMonths: Int = 0,
-    val phone: String = ""
+    val phone: String = "",
+    val employee: String = "",
+    val branch: String = ""
 )
 
 private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
@@ -44,21 +46,22 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
         if (p.size < 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "")
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "", p.getOrNull(12) ?: "", p.getOrNull(13) ?: "")
         } catch (_: Exception) { null }
     }.toList()
 }
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " ").replace("\r", " ").replace("\n", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")).joinToString("~")
+        listOf(it.id, it.product, it.customer.replace("~", " ").replace("\r", " ").replace("\n", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ").replace("\r", " ").replace("\n", " "), it.employee.replace("~", " "), it.branch.replace("~", " ")).joinToString("~")
     }
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
 
 fun addAchievementFromCustomer(
     context: Context, product: String, customer: String, phone: String, amount: Double,
-    status: String, operationDate: String, durationMonths: Int, cycle: String, installmentAmount: Double
+    status: String, operationDate: String, durationMonths: Int, cycle: String, installmentAmount: Double,
+    employee: String = "", branch: String = ""
 ): Boolean {
     val records = loadAchievementRecords(context).toMutableList()
     val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
@@ -81,7 +84,9 @@ fun addAchievementFromCustomer(
             phone = phone.trim(),
             installmentAmount = installmentAmount,
             installmentCycle = cycle,
-            loanDurationMonths = durationMonths
+            loanDurationMonths = durationMonths,
+            employee = employee.ifBlank { old.employee },
+            branch = branch.ifBlank { old.branch }
         )
         records[existingIndex] = updated
         saveAchievementRecords(context, records)
@@ -89,7 +94,7 @@ fun addAchievementFromCustomer(
         return true
     }
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
-        installmentAmount, cycle, "", 0, durationMonths, phone.trim()))
+        installmentAmount, cycle, "", 0, durationMonths, phone.trim(), employee, branch))
     saveAchievementRecords(context, records)
     syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
     return true
@@ -106,6 +111,13 @@ fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = 
     }.sumOf { it.amount }
 }
 
+
+fun achievedByProductForStaff(context: Context, employee: String, branch: String): Map<String, Double> {
+    return loadAchievementRecords(context).filter { record ->
+        record.employee == employee && record.branch == branch &&
+            (record.status == "تم الصرف" || record.status == "محقق")
+    }.groupBy { it.product }.mapValues { (_, records) -> records.sumOf { it.amount } }
+}
 
 fun achievedAmountForIncentiveGroup(context: Context, group: String): Double {
     val products = when (group) {
@@ -178,8 +190,8 @@ fun AchievementsScreen() {
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
-            onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, operationDate ->
-                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone)
+            onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, operationDate, employee, branch ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone, employee, branch)
                 records.add(record)
                 saveAchievementRecords(context, records)
                 syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
@@ -242,7 +254,7 @@ fun AchievementsScreen() {
 @Composable
 private fun AddAchievementDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Double, String, Int, String, Double, String) -> Unit
+    onSave: (String, String, String, Double, String, Int, String, Double, String, String, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
@@ -251,6 +263,12 @@ private fun AddAchievementDialog(
     var product by remember { mutableStateOf(loanProducts.first()) }
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    var employee by remember { mutableStateOf("غير محدد") }
+    var branch by remember { mutableStateOf("غير محدد") }
+    var employeeMenu by remember { mutableStateOf(false) }
+    var branchMenu by remember { mutableStateOf(false) }
+    val employees = listOf("غير محدد") + teamStaffNames(context)
+    val branches = listOf("غير محدد") + teamBranchNames(context)
     var amountText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("12") }
     var installmentText by remember { mutableStateOf("") }
@@ -293,6 +311,22 @@ private fun AddAchievementDialog(
                     }
                 }
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { employeeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الموظف المسؤول: $employee") }
+                    DropdownMenu(expanded = employeeMenu, onDismissRequest = { employeeMenu = false }) {
+                        employees.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = {
+                            employee = option
+                            if (option != "غير محدد") branch = teamBranchForStaff(context, option).ifBlank { branch }
+                            employeeMenu = false
+                        }) }
+                    }
+                }
+                Box {
+                    OutlinedButton(onClick = { branchMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الفرع: $branch") }
+                    DropdownMenu(expanded = branchMenu, onDismissRequest = { branchMenu = false }) {
+                        branches.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { branch = option; branchMenu = false }) }
+                    }
+                }
                 OutlinedTextField(operationDate, { operationDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ تحقيق العملية (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(amountText, { raw ->
                     val normalized = normalizeDigits(raw)
@@ -330,7 +364,9 @@ private fun AddAchievementDialog(
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
                     isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
-                    else -> onSave(product, customer.trim(), if (isLoan) phone.trim() else "", amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate)
+                    employees.size > 1 && employee == "غير محدد" -> error = "اختر الموظف المسؤول عن العملية."
+                    branches.size > 1 && branch == "غير محدد" -> error = "اختر الفرع."
+                    else -> onSave(product, customer.trim(), if (isLoan) phone.trim() else "", amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate, employee, branch)
                 }
             }) { Text("حفظ العملية") }
         },
