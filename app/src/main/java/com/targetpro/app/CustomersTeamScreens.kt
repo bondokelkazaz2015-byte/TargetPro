@@ -180,12 +180,8 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+custom).distinct()
  var product by remember(lead.id){mutableStateOf(lead.product)}
  var phone by remember(lead.id){mutableStateOf(lead.phone)}
- var employee by remember(lead.id){mutableStateOf("غير محدد")}
- var branch by remember(lead.id){mutableStateOf("غير محدد")}
- var employeeMenu by remember{mutableStateOf(false)}
- var branchMenu by remember{mutableStateOf(false)}
- val employees=listOf("غير محدد")+teamStaffNames(context)
- val branches=listOf("غير محدد")+teamBranchNames(context)
+ val employee = ""
+ val branch = ""
  var amountText by remember(lead.id){mutableStateOf("")}
  var date by remember(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
  var duration by remember(lead.id){mutableStateOf("12")}
@@ -213,8 +209,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
   OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار رقم الهاتف من جهات الاتصال")}
-  Box{OutlinedButton(onClick={employeeMenu=true},modifier=Modifier.fillMaxWidth()){Text("الموظف المسؤول: $employee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employees.forEach{option->DropdownMenuItem(text={Text(option)},onClick={employee=option;if(option!="غير محدد"){branch=teamBranchForStaff(context,option).ifBlank{branch}};employeeMenu=false})}}}
-  Box{OutlinedButton(onClick={branchMenu=true},modifier=Modifier.fillMaxWidth()){Text("الفرع: $branch")};DropdownMenu(branchMenu,{branchMenu=false}){branches.forEach{option->DropdownMenuItem(text={Text(option)},onClick={branch=option;branchMenu=false})}}}
+
   OutlinedTextField(amountText,{amountText=normalizeDigits(it);error=""},label={Text(if(isCount)"عدد الحسابات / البطاقات" else "قيمة المحقق بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
   OutlinedTextField(date,{date=normalizeDigits(it);error=""},label={Text("تاريخ العملية (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   if(isLoan){
@@ -235,8 +230,6 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
    isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
-   employees.size>1&&employee=="غير محدد"->error="اختر الموظف المسؤول عن العملية."
-   branches.size>1&&branch=="غير محدد"->error="اختر الفرع."
    else->confirm=true
   }
  }){Text("مراجعة وتأكيد البيانات")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
@@ -250,8 +243,6 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    Text("المحقق: ${englishNumber(confirmedAmount)} ${if(isCount)"عدد" else "جنيه"}")
    Text("الهاتف: $phone")
    Text("تاريخ العملية: $date")
-   Text("الموظف المسؤول: $employee")
-   Text("الفرع: $branch")
    if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("دورية القسط: $cycle");Text("مبلغ القسط: ${englishNumber(parseLocalizedDouble(installment)?:0.0)} جنيه")}
    Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
   }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
