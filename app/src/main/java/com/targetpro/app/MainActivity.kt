@@ -92,7 +92,25 @@ private fun TargetProApp() {
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null, modifier = Modifier.size(22.dp)) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) })
+                NavigationBarItem(
+                    selected = tab == i,
+                    onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false },
+                    icon = {
+                        Box(
+                            Modifier.size(width = 42.dp, height = 30.dp)
+                                .background(if (tab == i) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i],
+                                contentDescription = label,
+                                modifier = Modifier.size(21.dp),
+                                tint = if (tab == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    },
+                    label = { Text(label, fontSize = 11.sp, maxLines = 1) }
+                )
             } }
         }) { padding ->
             when {
@@ -124,27 +142,27 @@ private fun TargetProApp() {
                 else -> Column(Modifier.padding(padding).padding(18.dp)) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("إدارة المنتجات")
                     }
                     Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.TrackChanges, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.TrackChanges, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
                     }
                     Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Assessment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("التقارير والحوافز")
                     }
                     Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.Checklist, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("المهام والمتابعة")
                     }
                     Button(onClick = { showAudit = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("سجل التغييرات والمراجعة")
                     }
@@ -152,7 +170,9 @@ private fun TargetProApp() {
                         securityContext.getSharedPreferences("target_pro_security", 0).edit().putBoolean("lock_enabled", true).apply()
                         lockEnabled = true
                         Toast.makeText(securityContext, "تم تفعيل القفل. سيطلب البصمة أو رمز الهاتف عند فتح التطبيق مرة أخرى.", Toast.LENGTH_LONG).show()
-                    }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), enabled = !lockEnabled) {
+                    }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), enabled = !lockEnabled, shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.Fingerprint, contentDescription = null, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("تفعيل قفل البصمة أو الوجه")
                     }
                     if (lockEnabled) {
@@ -160,7 +180,9 @@ private fun TargetProApp() {
                             securityContext.getSharedPreferences("target_pro_security", 0).edit().putBoolean("lock_enabled", false).apply()
                             lockEnabled = false
                             Toast.makeText(securityContext, "تم إيقاف قفل التطبيق.", Toast.LENGTH_SHORT).show()
-                        }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp)) {
+                            Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(19.dp))
+                            Spacer(Modifier.width(8.dp))
                             Text("إيقاف قفل التطبيق")
                         }
                     }
