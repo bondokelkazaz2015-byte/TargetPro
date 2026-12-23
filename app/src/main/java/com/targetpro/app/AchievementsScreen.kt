@@ -62,15 +62,21 @@ fun addAchievementFromCustomer(
 ): Boolean {
     val records = loadAchievementRecords(context).toMutableList()
     val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
-    val existingIndex = records.indexOfFirst { old ->
-        old.product == product && old.date == operationDate && old.amount == amount && old.status != "مرفوض" &&
+    val sameCustomerAndProduct = records.withIndex().filter { (_, old) ->
+        old.product == product && old.status != "مرفوض" &&
             ((normalizedPhone.isNotBlank() && normalizeDigits(old.phone).filter { it.isDigit() }.takeLast(10) == normalizedPhone) ||
                 old.customer.trim().equals(customer.trim(), ignoreCase = true))
     }
+    val exactMatch = sameCustomerAndProduct.firstOrNull { (_, old) -> old.date == operationDate && old.amount == amount }
+    val pendingMatches = sameCustomerAndProduct.filter { it.value.status == "قيد الإجراء" }
+    val existingIndex = exactMatch?.index ?: pendingMatches.singleOrNull()?.index ?: -1
     if (existingIndex >= 0) {
         val old = records[existingIndex]
         if (old.status == "محقق" || old.status == "تم الصرف") return false
         val updated = old.copy(
+            customer = customer.trim(),
+            amount = amount,
+            date = operationDate,
             status = if (status == "محقق") "محقق" else old.status,
             phone = phone.trim(),
             installmentAmount = installmentAmount,
