@@ -157,6 +157,17 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             val annualTarget = if (countBased) kotlin.math.round(annual) else annual
             val quarterPercent = when (selectedPeriod) { 1 -> q1; 2 -> q2; 3 -> q3; 4 -> q4; else -> 100.0 }
             val target = if (selectedPeriod == 0) annualTarget else annualTarget * quarterPercent / 100.0
+            val quarterMonths = if (selectedPeriod in 1..4) {
+                val firstMonthIndex = (selectedPeriod - 1) * 3
+                (0..2).map { monthOffset ->
+                    val stored = prefs.getString(key + "m" + (firstMonthIndex + monthOffset + 1), null)
+                    val parsed = stored?.let { parseLocalizedDouble(it) }
+                    parsed ?: if (countBased) {
+                        val whole = kotlin.math.round(target).toInt()
+                        when (monthOffset) { 0 -> (whole / 3).toDouble(); 1 -> (whole / 3).toDouble(); else -> (whole - (whole / 3) * 2).toDouble() }
+                    } else target / 3.0
+                }
+            } else emptyList()
             val achievedValue = achievedAmountForProduct(context, product, selectedPeriod.takeIf { it != 0 })
             val achieved = if (countBased) achievedValue.toInt().coerceAtLeast(0).toDouble() else achievedValue.coerceAtLeast(0.0)
             val ratio = if (target > 0) achieved / target else 0.0
@@ -193,6 +204,12 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                             Column(Modifier.weight(1f)) {
                                 Text("المحقق", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                                 Text("${englishNumber(achieved)} $unit", color = Color(0xFF16834A), fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        if (selectedPeriod in 1..4) {
+                            Text("توزيع مستهدف الربع على الشهور:", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                            quarterMonths.forEachIndexed { monthOffset, monthTarget ->
+                                Text("الشهر ${(selectedPeriod - 1) * 3 + monthOffset + 1}: ${englishNumber(monthTarget)} $unit", fontSize = 12.sp)
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
