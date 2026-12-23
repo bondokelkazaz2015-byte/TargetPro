@@ -126,6 +126,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  var productMenu by remember{mutableStateOf(false)}
  var cycleMenu by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
+ var confirm by remember{mutableStateOf(false)}
  val loans=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
  val isLoan=product in loans
  val isCount=product=="العملاء الجدد"||product=="بطاقات الائتمان"
@@ -153,9 +154,23 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
    isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
-   else->save(product,phone.trim(),a,date.trim(),if(isLoan)d?:0 else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0)
+   else->confirm=true
   }
- }){Text("تسجيل الإنجاز ومتابعة المرحلة")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
+ }){Text("مراجعة وتأكيد البيانات")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
+ if(confirm){
+  val confirmedAmount=parseLocalizedDouble(amountText)?:0.0
+  val confirmedDuration=parseLocalizedInt(duration)?:0
+  AlertDialog(onDismissRequest={confirm=false},title={Text("تأكيد تحويل العميل وتسجيل الإنجاز")},text={Column{
+   Text("العميل: ${lead.name}")
+   Text("المرحلة المطلوبة: $stage")
+   Text("المنتج: $product")
+   Text("المحقق: ${englishNumber(confirmedAmount)} ${if(isCount)"عدد" else "جنيه"}")
+   Text("الهاتف: $phone")
+   Text("تاريخ العملية: $date")
+   if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("دورية القسط: $cycle");Text("مبلغ القسط: ${englishNumber(parseLocalizedDouble(installment)?:0.0)} جنيه")}
+   Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
+  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
+ }
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
