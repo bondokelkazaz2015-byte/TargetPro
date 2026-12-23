@@ -51,6 +51,13 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     }.toList()
 }
 
+fun renameAchievementProduct(context: Context, oldName: String, newName: String) {
+    val records = loadAchievementRecords(context)
+    if (records.any { it.product == oldName }) {
+        saveAchievementRecords(context, records.map { if (it.product == oldName) it.copy(product = newName) else it })
+    }
+}
+
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
         listOf(it.id, it.product, it.customer.replace("~", " ").replace("\r", " ").replace("\n", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ").replace("\r", " ").replace("\n", " "), it.employee.replace("~", " "), it.branch.replace("~", " ")).joinToString("~")
