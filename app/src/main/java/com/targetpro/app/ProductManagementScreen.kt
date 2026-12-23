@@ -117,6 +117,7 @@ fun ProductManagementScreen() {
                         }
                     }
                     prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    recordAudit(context,"منتج",oldName ?: newName,if(oldName==null)"إضافة" else "تعديل اسم","الاسم",oldName.orEmpty(),newName)
                     refresh++
                     confirmEditorSave = false
                     pendingName = null
@@ -136,6 +137,7 @@ fun ProductManagementScreen() {
                 TextButton(onClick = {
                     val updated = customProducts.filterNot { it == item }
                     prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    recordAudit(context,"منتج",item,"إخفاء","الحالة","ظاهر","مخفي")
                     refresh++
                     archiveName = null
                     Toast.makeText(context, "تم إخفاء المنتج مع الاحتفاظ ببياناته", Toast.LENGTH_SHORT).show()
