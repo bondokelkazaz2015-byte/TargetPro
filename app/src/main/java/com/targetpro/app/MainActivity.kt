@@ -138,9 +138,9 @@ private fun TargetProApp() {
                     TargetPlannerScreen()
                 }
                 tab == 0 -> Dashboard(Modifier.padding(padding))
-                tab == 1 -> AchievementsScreen()
-                tab == 2 -> CustomersScreen()
-                tab == 3 -> InstallmentsScreen()
+                tab == 1 -> AchievementsScreen(Modifier.padding(padding))
+                tab == 2 -> CustomersScreen(Modifier.padding(padding))
+                tab == 3 -> InstallmentsScreen(Modifier.padding(padding))
                 else -> Column(Modifier.padding(padding).padding(18.dp).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
