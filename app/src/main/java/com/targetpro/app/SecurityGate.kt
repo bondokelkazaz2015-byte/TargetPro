@@ -45,12 +45,6 @@ fun SecurityGate(content: @Composable () -> Unit) {
         securityPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { securityPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    LaunchedEffect(enabled) {
-        if (!enabled) {
-            unlocked = true
-            error = ""
-        }
-    }
     var unlocked by remember { mutableStateOf(!enabled) }
     var retry by remember { mutableIntStateOf(0) }
     var isForeground by remember {
@@ -58,6 +52,13 @@ fun SecurityGate(content: @Composable () -> Unit) {
     }
     var hasEverStarted by remember { mutableStateOf(isForeground) }
     var error by remember { mutableStateOf("") }
+
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            unlocked = true
+            error = ""
+        }
+    }
 
     // Re-lock whenever the app leaves the foreground. A fresh authentication
     // attempt is requested when the activity returns to the foreground.
