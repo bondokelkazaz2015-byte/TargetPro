@@ -7,6 +7,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,12 +77,12 @@ private fun TargetProApp() {
     }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(
         primary = Color(0xFF83B9FF), secondary = Color(0xFF55D6C8),
-        tertiary = Color(0xFFFFC66D), surface = Color(0xFF172334),
+        tertiary = Color(0xFFFFA94D), surface = Color(0xFF172334), surfaceVariant = Color(0xFF26384D),
         background = Color(0xFF101A29)
     ) else lightColorScheme(
-        primary = Blue, secondary = Teal, tertiary = Orange,
-        surface = Color(0xFFFFFFFF), background = Color(0xFFF3F7FC),
-        surfaceVariant = Color(0xFFE8F0FA)
+        primary = Blue, secondary = Teal, tertiary = Color(0xFFFF8A34),
+        surface = Color(0xFFFFFFFF), background = Color(0xFFF1F6FF),
+        surfaceVariant = Color(0xFFE2EDFF)
     )) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -91,7 +93,7 @@ private fun TargetProApp() {
                 }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange) }
             }
         }, bottomBar = {
-            NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
+            NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الأقساط", "المزيد").forEachIndexed { i, label ->
                 NavigationBarItem(
                     selected = tab == i,
                     onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false },
@@ -102,7 +104,7 @@ private fun TargetProApp() {
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i],
+                                listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Payments, Icons.Default.GridView)[i],
                                 contentDescription = label,
                                 modifier = Modifier.size(21.dp),
                                 tint = if (tab == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -137,9 +139,8 @@ private fun TargetProApp() {
                 tab == 0 -> Dashboard(Modifier.padding(padding))
                 tab == 1 -> AchievementsScreen()
                 tab == 2 -> CustomersScreen()
-                tab == 3 -> TeamScreen()
-                tab == 4 -> InstallmentsScreen()
-                else -> Column(Modifier.padding(padding).padding(18.dp)) {
+                tab == 3 -> InstallmentsScreen()
+                else -> Column(Modifier.padding(padding).padding(18.dp).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
