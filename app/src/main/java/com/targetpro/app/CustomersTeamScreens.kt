@@ -109,7 +109,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      DropdownMenu(sm,{sm=false}){stages.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
       val i=data.indexOfFirst{it.id==lead.id}
       if(stage=="مستندات قيد الاستكمال"||stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
-      else if(i>=0){data[i]=lead.copy(stage=stage);writeLeads(c,data)}
+      else if(i>=0){data[i]=lead.copy(stage=stage);writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"تغيير مرحلة العميل","\${lead.stage} ← $stage")}
       sm=false
      })}}
      TextButton(onClick={editingLead=lead}){Text("تعديل البيانات")}
@@ -127,6 +127,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    val status=if(conversionStage=="عميل حالي"&&!loan&&!card)"محقق" else "قيد الإجراء"
    val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment)
    if(ok){
+    recordCustomerInteraction(c,lead.name,phone,"تسجيل عملية من العميل","$product • القيمة/العدد: \${englishNumber(amount)} • تاريخ العملية: $date • المرحلة: $conversionStage")
     val index=data.indexOfFirst{it.id==lead.id}
     val actualStage=if(conversionStage=="عميل حالي"&&(loan||card))"طلب مقدم" else conversionStage
     if(index>=0){data[index]=lead.copy(phone=phone,product=product,stage=actualStage);writeLeads(c,data)}
