@@ -331,6 +331,26 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                 }
             }
         }
+        item {
+            val incentivePrefs = context.getSharedPreferences("target_pro_incentives", android.content.Context.MODE_PRIVATE)
+            val salesRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_المبيعات",
+                incentivePrefs.getString("rewardPerMillion_القروض المضمونة", incentivePrefs.getString("rewardPerMillion_القروض غير المضمونة", "6000"))).orEmpty()) ?: 6000.0
+            val depositsRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_الودائع",
+                incentivePrefs.getString("rewardPerMillion_الودائع والشهادات", "5000")).orEmpty()) ?: 5000.0
+            val cardsRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_بطاقات الائتمان", "0").orEmpty()) ?: 0.0
+            val salesActual = achievedAmountForIncentiveGroupByAttribution(context, "المبيعات", "كل الموظفين", "كل الفروع", currentQuarter)
+            val depositsActual = achievedAmountForIncentiveGroupByAttribution(context, "الودائع", "كل الموظفين", "كل الفروع", currentQuarter)
+            val cardsActual = achievedAmountForIncentiveGroupByAttribution(context, "بطاقات الائتمان", "كل الموظفين", "كل الفروع", currentQuarter)
+            val quarterIncentive = salesActual * salesRate / 1_000_000.0 + depositsActual * depositsRate / 1_000_000.0 + cardsActual * cardsRate
+            Card(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 18.dp), shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text("إجمالي حافز الربع $currentQuarter", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("${englishNumber(quarterIncentive)} جنيه", fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                    Text("من المبيعات والودائع والبطاقات الصادرة فقط — الإنجازات الفعلية", fontSize = 11.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+            }
+        }
     }
 }
 @Composable
