@@ -21,7 +21,7 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 private val reportProducts=listOf("العملاء الجدد","القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان")
-private val incentiveGroups=listOf("الودائع والشهادات","القروض المضمونة","القروض غير المضمونة","القروض الزراعية","القروض متناهية الصغر","بطاقات الائتمان")
+private val incentiveGroups=listOf("المبيعات","الودائع","بطاقات الائتمان")
 private fun reportRows(c:Context):List<List<String>>{
  val p=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
  val products=(reportProducts+p.getString("custom_products","").orEmpty().split("\n", "\\n")+p.getString("archived_custom_products","").orEmpty().split("\n", "\\n")).filter{it.isNotBlank()}.distinct()
@@ -224,7 +224,7 @@ private fun writePdf(c:Context,uri:Uri){
 }
 @Composable fun ReportsIncentivesScreen(){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
- var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع والشهادات")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
+ var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;val legacyRate=when(group){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات",null);"بطاقات الائتمان"->prefs.getString("rewardPerMillion_بطاقات الائتمان",null);else->prefs.getString("rewardPerMillion_القروض المضمونة",null)?:prefs.getString("rewardPerMillion_القروض غير المضمونة",null)?:prefs.getString("rewardPerMillion_القروض متناهية الصغر",null)};var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",legacyRate?:defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
  var selectedEmployee by remember{mutableStateOf("كل الموظفين")};var selectedBranch by remember{mutableStateOf("كل الفروع")}
  val currentQuarter=((LocalDate.now().monthValue-1)/3)+1
  var selectedPeriod by remember{mutableIntStateOf(currentQuarter)};var periodMenu by remember{mutableStateOf(false)}
@@ -232,8 +232,7 @@ private fun writePdf(c:Context,uri:Uri){
  var employeeMenu by remember{mutableStateOf(false)};var branchMenu by remember{mutableStateOf(false)}
  val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
  val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
- val customIncentiveProducts=remember{val productPrefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE);(productPrefs.getString("custom_products","").orEmpty().split("\n", "\\n")+productPrefs.getString("archived_custom_products","").orEmpty().split("\n", "\\n")).filter{it.isNotBlank()&&it !in reportProducts}.distinct()}
- val availableIncentiveGroups=incentiveGroups+customIncentiveProducts
+ val availableIncentiveGroups=incentiveGroups
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};recordAudit(c,"تقرير","CSV","تصدير","الملف","", "TargetPro-Report.csv");Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri);recordAudit(c,"تقرير","XLSX","تصدير","الملف","","TargetPro-Report.xlsx");Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
@@ -260,7 +259,7 @@ private fun writePdf(c:Context,uri:Uri){
   Text("الحافز المعروض أدناه للفترة المحددة، وفق الموظف والفرع المختارين أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("قيمة الحافز بالجنيه مقابل قيمة المحقق بالجنيه",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){availableIncentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){availableIncentiveGroups.forEach{g->Button(onClick={group=g;val fallback=when(g){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات","5000");"بطاقات الائتمان"->prefs.getString("rewardPerMillion_بطاقات الائتمان","0");else->prefs.getString("rewardPerMillion_القروض المضمونة",prefs.getString("rewardPerMillion_القروض غير المضمونة","6000"))};rate=prefs.getString("rewardPerMillion_$g",fallback).orEmpty()},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=if(group==g)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,contentColor=if(group==g)MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer)){Text(g)}}}
   OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text(if(group=="بطاقات الائتمان")"قيمة الحافز بالجنيه مقابل كل بطاقة" else "قيمة الحافز بالجنيه مقابل كل مليون جنيه محقق")},modifier=Modifier.fillMaxWidth())
   Text("مثال: 5,000 جنيه لكل مليون ودائع، و6,000 جنيه لكل مليون قروض.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Button(onClick={val r=parseLocalizedDouble(rate);if(r==null||r<0)Toast.makeText(c,"أدخل قيمة حافز صحيحة",Toast.LENGTH_SHORT).show()else{val previous=prefs.getString("rewardPerMillion_$group","").orEmpty();prefs.edit().putString("rewardPerMillion_$group",r.toString()).apply();recordAudit(c,"حوافز",group,"تعديل قيمة الحافز","قيمة الحافز",previous,r.toString());Toast.makeText(c,"تم حفظ قيمة حافز $group",Toast.LENGTH_SHORT).show()}},Modifier.fillMaxWidth()){Text("حفظ قيمة الحافز")}
