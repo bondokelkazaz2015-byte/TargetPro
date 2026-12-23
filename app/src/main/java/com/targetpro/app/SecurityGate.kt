@@ -30,9 +30,26 @@ import androidx.lifecycle.LifecycleEventObserver
 fun SecurityGate(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val activity = context as? FragmentActivity
-    val enabled = remember {
+    val securityPrefs = remember {
         context.getSharedPreferences("target_pro_security", 0)
-            .getBoolean("lock_enabled", false)
+    }
+    var enabled by remember {
+        mutableStateOf(securityPrefs.getBoolean("lock_enabled", false))
+    }
+    DisposableEffect(securityPrefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "lock_enabled") {
+                enabled = prefs?.getBoolean("lock_enabled", false) ?: false
+            }
+        }
+        securityPrefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { securityPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    LaunchedEffect(enabled) {
+        if (!enabled) {
+            unlocked = true
+            error = ""
+        }
     }
     var unlocked by remember { mutableStateOf(!enabled) }
     var retry by remember { mutableIntStateOf(0) }
