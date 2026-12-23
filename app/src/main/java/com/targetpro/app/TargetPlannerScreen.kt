@@ -122,15 +122,20 @@ fun TargetPlannerScreen() {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
-                DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
-                    products.forEach { item -> DropdownMenuItem(text = { Text(item) }, onClick = { product = item; productMenu = false }) }
+        Text("اختر المنتج لتسجيل مستهدفه", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+        products.chunked(2).forEach { rowProducts ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowProducts.forEach { item ->
+                    Button(onClick = { product = item }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (product == item) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = if (product == item) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer)) {
+                        Text(item)
+                    }
                 }
+                if (rowProducts.size == 1) Spacer(Modifier.weight(1f))
             }
-            OutlinedButton(onClick = { newProductName = ""; addProductError = ""; showAddProduct = true }) { Text("＋ إضافة منتج") }
         }
+        OutlinedButton(onClick = { newProductName = ""; addProductError = ""; showAddProduct = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) { Text("＋ إضافة منتج مخصص") }
         if (product !in builtInProducts) Text("منتج مخصص — إعداداته مستقلة عن باقي المنتجات", color = MaterialTheme.colorScheme.tertiary, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         if (hasSaved) Text("يوجد مستهدف محفوظ لهذا المنتج", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         Spacer(Modifier.height(10.dp))
