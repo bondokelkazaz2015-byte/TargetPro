@@ -63,9 +63,9 @@ fun addAchievementFromCustomer(
     val records = loadAchievementRecords(context).toMutableList()
     val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
     val duplicate = records.any { old ->
-        old.product == product && old.status != "مرفوض" &&
+        old.product == product && old.date == operationDate && old.amount == amount && old.status != "مرفوض" &&
             ((normalizedPhone.isNotBlank() && normalizeDigits(old.phone).filter { it.isDigit() }.takeLast(10) == normalizedPhone) ||
-                (old.customer.trim().equals(customer.trim(), ignoreCase = true) && old.date == operationDate))
+                old.customer.trim().equals(customer.trim(), ignoreCase = true))
     }
     if (duplicate) return false
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
