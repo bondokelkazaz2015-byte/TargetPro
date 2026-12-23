@@ -200,7 +200,7 @@ fun AchievementsScreen() {
                 records[index] = records[index].copy(status = "تم الصرف", date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
                 saveAchievementRecords(context, records)
                 syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
-                recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","\${record.product} • تاريخ الصرف: \${disbursementDate} • مدة القرض: \${durationMonths} شهر • دورية القسط: \${cycle} • مبلغ القسط: \${englishNumber(installmentAmount)} جنيه • عدد الأقساط: \${count} • أول استحقاق: \${firstDate}")
+                recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • دورية القسط: ${cycle} • مبلغ القسط: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
             }
             Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
             showDisbursementForm = false
