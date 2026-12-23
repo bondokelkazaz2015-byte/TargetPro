@@ -36,6 +36,9 @@ fun SecurityGate(content: @Composable () -> Unit) {
     }
     var unlocked by remember { mutableStateOf(!enabled) }
     var retry by remember { mutableIntStateOf(0) }
+    var hasEnteredForeground by remember {
+        mutableStateOf(activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true)
+    }
     var error by remember { mutableStateOf("") }
 
     // Re-lock whenever the app leaves the foreground. A fresh authentication
@@ -45,14 +48,17 @@ fun SecurityGate(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
+                    hasEnteredForeground = false
                     if (enabled) {
                         unlocked = false
                         error = ""
                     }
                 }
                 Lifecycle.Event.ON_START -> {
-                    if (enabled) {
+                    if (enabled && hasEnteredForeground) {
                         retry++
+                    } else {
+                        hasEnteredForeground = true
                     }
                 }
                 else -> Unit
