@@ -122,19 +122,29 @@ private fun TargetProApp() {
                 tab == 4 -> InstallmentsScreen()
                 else -> Column(Modifier.padding(padding).padding(18.dp)) {
                     Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
+                    Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.Inventory2, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text("إدارة المنتجات")
                     }
-                    Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Button(onClick = { showPlanner = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.TrackChanges, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
                     }
-                    Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text("التقارير والحوافز")
                     }
-                    Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.Checklist, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text("المهام والمتابعة")
                     }
-                    Button(onClick = { showAudit = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                    Button(onClick = { showAudit = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(10.dp))
                         Text("سجل التغييرات والمراجعة")
                     }
                     Button(onClick = {
