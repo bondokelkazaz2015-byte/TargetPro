@@ -250,7 +250,8 @@ private fun writePdf(c:Context,uri:Uri){
   Text("تصفية الحوافز حسب الموظف والفرع",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
   Box{OutlinedButton(onClick={employeeMenu=true},Modifier.fillMaxWidth()){Text("الموظف: $selectedEmployee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employeeOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedEmployee=option;employeeMenu=false})}}}
   Box{OutlinedButton(onClick={branchMenu=true},Modifier.fillMaxWidth()){Text("الفرع: $selectedBranch")};DropdownMenu(branchMenu,{branchMenu=false}){branchOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedBranch=option;branchMenu=false})}}}
-  Text("الحافز المعروض أدناه سيُحسب وفق الإنجازات المسجلة باسم الموظف والفرع المحددين، أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  Box{OutlinedButton(onClick={periodMenu=true},Modifier.fillMaxWidth()){Text("الفترة: $periodLabel ▾")};DropdownMenu(periodMenu,{periodMenu=false}){listOf(1,2,3,4,0).forEach{period->DropdownMenuItem(text={Text(if(period==0)"إجمالي السنة" else "الربع $period")},onClick={selectedPeriod=period;periodMenu=false})}}}
+  Text("الحافز المعروض أدناه للفترة المحددة، وفق الموظف والفرع المختارين أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("قيمة الحافز بالجنيه مقابل قيمة المحقق بالجنيه",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
   Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){availableIncentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
