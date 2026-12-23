@@ -21,6 +21,26 @@ private val stages=listOf("عميل محتمل","تم التواصل","مستن�
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 
+private data class CustomerInteraction(val customer:String,val phone:String,val date:String,val event:String,val details:String)
+private fun readCustomerInteractions(c:Context,lead:Lead):List<CustomerInteraction>{
+ val phone=normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)
+ return c.getSharedPreferences("target_pro_crm",0).getString("interactions","").orEmpty().lineSequence().mapNotNull{line->
+  val p=line.split("~");if(p.size<5)null else CustomerInteraction(p[0],p[1],p[2],p[3],p[4])
+ }.filter{entry->
+  val entryPhone=normalizeDigits(entry.phone).filter{it.isDigit()}.takeLast(10)
+  (phone.isNotBlank()&&entryPhone==phone)||entry.customer.trim().equals(lead.name.trim(),true)
+ }.sortedByDescending{it.date}.toList()
+}
+fun recordCustomerInteraction(c:Context,name:String,phone:String,event:String,details:String){
+ val prefs=c.getSharedPreferences("target_pro_crm",0)
+ val safe={v:String->v.replace("~"," ").replace("\\r"," ").replace("\\n"," ").trim()}
+ val date=java.time.LocalDateTime.now().toString()
+ val row=listOf(safe(name),safe(phone),date,safe(event),safe(details)).joinToString("~")
+ val old=prefs.getString("interactions","").orEmpty()
+ prefs.edit().putString("interactions",if(old.isBlank())row else old+"\\n"+row).apply()
+}
+
+
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
  val leads=readLeads(c).toMutableList()
  fun canonicalPhone(value:String):String{
@@ -49,6 +69,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   leads.add(Lead(UUID.randomUUID().toString(),name.trim(),phone.trim(),product,requestedStage,"تمت الإضافة تلقائيًا من شاشة الإنجازات"))
  }
  writeLeads(c,leads)
+ recordCustomerInteraction(c,name,phone,"تحديث حالة العميل","$product • $status")
 }
 
 @Composable fun CustomersScreen(){
@@ -68,6 +89,16 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
     Text(lead.name,fontWeight=FontWeight.Bold);Text("${lead.product} • ${lead.stage}")
     if(expanded==lead.id){
      Text("الهاتف: ${lead.phone}");if(lead.note.isNotBlank())Text("ملاحظات: ${lead.note}")
+     val history=remember(lead.id){mutableStateListOf<CustomerInteraction>().apply{addAll(readCustomerInteractions(c,lead))}}
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
+      Text("سجل تعاملات العميل",fontWeight=FontWeight.Bold)
+      TextButton(onClick={history.clear();history.addAll(readCustomerInteractions(c,lead))}){Text("تحديث")}
+     }
+     if(history.isEmpty())Text("لا توجد تعاملات مسجلة بعد.",style=MaterialTheme.typography.bodySmall)
+     else history.take(8).forEach{entry->
+      Text("• ${entry.date.replace('T',' ')} — ${entry.event}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
+      if(entry.details.isNotBlank())Text(entry.details,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
      DropdownMenu(sm,{sm=false}){stages.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
@@ -82,8 +113,8 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    }}
   }}
  }
- if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
- editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data)};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
+ if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);recordCustomerInteraction(c,n,p,"إضافة عميل محتمل","تم إنشاء سجل العميل.");add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
+ editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data);recordCustomerInteraction(c,n,p,"تعديل بيانات العميل","تم تحديث بيانات العميل أو المنتج أو الملاحظات.")};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
  conversionLead?.let{lead->
   LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment->
    val loan=product in listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
