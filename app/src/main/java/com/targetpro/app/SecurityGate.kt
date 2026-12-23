@@ -48,7 +48,6 @@ fun SecurityGate(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
-                    hasEnteredForeground = false
                     if (enabled) {
                         unlocked = false
                         error = ""
