@@ -25,7 +25,7 @@ fun ProductManagementScreen() {
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
     var refresh by remember { mutableIntStateOf(0) }
     val customProducts = remember(refresh) {
-        prefs.getString("custom_products", "").orEmpty().split("\\n").filter { it.isNotBlank() && it !in fixedProducts }
+        prefs.getString("custom_products", "").orEmpty().split("\n", "\\n").filter { it.isNotBlank() && it !in fixedProducts }
     }
     var showEditor by remember { mutableStateOf(false) }
     var editingName by remember { mutableStateOf<String?>(null) }
@@ -116,7 +116,7 @@ fun ProductManagementScreen() {
                             renameAchievementProduct(context, oldName, newName)
                         }
                     }
-                    prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    prefs.edit().putString("custom_products", updated.joinToString("\n")).apply()
                     recordAudit(context,"منتج",oldName ?: newName,if(oldName==null)"إضافة" else "تعديل اسم","الاسم",oldName.orEmpty(),newName)
                     refresh++
                     confirmEditorSave = false
@@ -136,7 +136,7 @@ fun ProductManagementScreen() {
             confirmButton = {
                 TextButton(onClick = {
                     val updated = customProducts.filterNot { it == item }
-                    prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
+                    prefs.edit().putString("custom_products", updated.joinToString("\n")).apply()
                     recordAudit(context,"منتج",item,"إخفاء","الحالة","ظاهر","مخفي")
                     refresh++
                     archiveName = null
