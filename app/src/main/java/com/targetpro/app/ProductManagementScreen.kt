@@ -111,7 +111,10 @@ fun ProductManagementScreen() {
                     if (oldName == null) updated.add(newName) else {
                         val index = updated.indexOf(oldName)
                         if (index >= 0) updated[index] = newName
-                        if (oldName != newName) migrateProductSettings(prefs, oldName, newName)
+                        if (oldName != newName) {
+                            migrateProductSettings(context, prefs, oldName, newName)
+                            renameAchievementProduct(context, oldName, newName)
+                        }
                     }
                     prefs.edit().putString("custom_products", updated.joinToString("\\n")).apply()
                     refresh++
@@ -143,7 +146,7 @@ fun ProductManagementScreen() {
     }
 }
 
-private fun migrateProductSettings(prefs: android.content.SharedPreferences, oldName: String, newName: String) {
+private fun migrateProductSettings(context: Context, prefs: android.content.SharedPreferences, oldName: String, newName: String) {
     val oldPrefix = "product_$oldName:"
     val newPrefix = "product_$newName:"
     val editor = prefs.edit()
@@ -160,4 +163,9 @@ private fun migrateProductSettings(prefs: android.content.SharedPreferences, old
         editor.remove(key)
     }
     editor.apply()
+    val incentivePrefs = context.getSharedPreferences("target_pro_incentives", Context.MODE_PRIVATE)
+    val oldRate = incentivePrefs.getString("rewardPerMillion_$oldName", null)
+    if (oldRate != null) {
+        incentivePrefs.edit().putString("rewardPerMillion_$newName", oldRate).remove("rewardPerMillion_$oldName").apply()
+    }
 }
