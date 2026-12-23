@@ -387,9 +387,11 @@ fun InstallmentsScreen() {
 
     if (showAdd) {
         AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, loanType, amount, cycle, firstDate, count ->
-            val generated = (0 until count).map { index ->
+            // Manual one-time schedules also produce exactly one installment.
+            val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
+            val generated = (0 until effectiveCount).map { index ->
                 val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(cycleMonths(cycle) * index)
-                InstallmentEntry(customer, phone, due, amount, index + 1, count, loanType = loanType)
+                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType)
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
