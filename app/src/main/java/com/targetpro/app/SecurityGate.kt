@@ -36,9 +36,10 @@ fun SecurityGate(content: @Composable () -> Unit) {
     }
     var unlocked by remember { mutableStateOf(!enabled) }
     var retry by remember { mutableIntStateOf(0) }
-    var hasEnteredForeground by remember {
+    var isForeground by remember {
         mutableStateOf(activity?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true)
     }
+    var hasEverStarted by remember { mutableStateOf(isForeground) }
     var error by remember { mutableStateOf("") }
 
     // Re-lock whenever the app leaves the foreground. A fresh authentication
@@ -48,17 +49,16 @@ fun SecurityGate(content: @Composable () -> Unit) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
+                    isForeground = false
                     if (enabled) {
                         unlocked = false
                         error = ""
                     }
                 }
                 Lifecycle.Event.ON_START -> {
-                    if (enabled && hasEnteredForeground) {
-                        retry++
-                    } else {
-                        hasEnteredForeground = true
-                    }
+                    isForeground = true
+                    if (enabled && hasEverStarted) retry++
+                    hasEverStarted = true
                 }
                 else -> Unit
             }
@@ -67,8 +67,8 @@ fun SecurityGate(content: @Composable () -> Unit) {
         onDispose { lifecycle?.removeObserver(observer) }
     }
 
-    LaunchedEffect(enabled, retry) {
-        if (enabled && !unlocked && activity != null) {
+    LaunchedEffect(enabled, retry, isForeground) {
+        if (enabled && isForeground && !unlocked && activity != null) {
             val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
                 BiometricManager.Authenticators.DEVICE_CREDENTIAL
             val prompt = BiometricPrompt(
