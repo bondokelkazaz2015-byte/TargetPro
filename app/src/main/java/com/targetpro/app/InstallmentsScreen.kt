@@ -293,6 +293,7 @@ fun InstallmentsScreen() {
             if (index in entries.indices) {
                 entries[index] = entries[index].copy(phone = phone)
                 saveInstallments(context, entries)
+                recordCustomerInteraction(context,item.customer,phone,"تعديل رقم هاتف في الأقساط","تم تحديث رقم الهاتف إلى $phone")
                 Toast.makeText(context, "تم حفظ رقم الهاتف", Toast.LENGTH_SHORT).show()
             }
             editPhoneIndex = -1
@@ -357,6 +358,7 @@ fun InstallmentsScreen() {
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
+            recordCustomerInteraction(context,customer,phone,"إضافة جدول أقساط يدوي","$loanType • مبلغ القسط: ${money(amount)} جنيه • الدورية: $cycle • أول استحقاق: $firstDate • عدد الأقساط: $count")
             Toast.makeText(context, "تم إنشاء جدول من ${generated.size} قسط", Toast.LENGTH_LONG).show()
             showAdd = false
         })
