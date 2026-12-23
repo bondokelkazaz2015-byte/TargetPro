@@ -37,6 +37,40 @@ fun scheduleTaskReminder(context: Context, id: String, title: String, due: Strin
     alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
 }
 
+fun scheduleInstallmentReminder(context: Context, id: String, customer: String, dueDate: LocalDate, remaining: Double) {
+    if (remaining <= 0.004) {
+        cancelInstallmentReminder(context, id)
+        return
+    }
+    val triggerAt = dueDate.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    if (triggerAt <= System.currentTimeMillis()) return
+    val intent = Intent(context, TaskReminderReceiver::class.java).apply {
+        putExtra("reminder_type", "installment")
+        putExtra("task_id", ("installment:$id").hashCode())
+        putExtra("task_title", customer)
+        putExtra("task_due", dueDate.toString())
+        putExtra("installment_remaining", remaining)
+    }
+    val pending = PendingIntent.getBroadcast(
+        context, ("installment:$id").hashCode(), intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+}
+
+fun cancelInstallmentReminder(context: Context, id: String) {
+    val intent = Intent(context, TaskReminderReceiver::class.java).apply {
+        putExtra("reminder_type", "installment")
+    }
+    val pending = PendingIntent.getBroadcast(
+        context, ("installment:$id").hashCode(), intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+    pending.cancel()
+}
+
 fun cancelTaskReminder(context: Context, id: String) {
     val intent = Intent(context, TaskReminderReceiver::class.java)
     val pending = PendingIntent.getBroadcast(
