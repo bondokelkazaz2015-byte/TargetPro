@@ -17,7 +17,7 @@ import java.util.UUID
 private data class Lead(val id:String,val name:String,val phone:String,val product:String,val stage:String,val note:String)
 private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد الاستكمال","طلب مقدم","عميل حالي","معتذر")
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
-private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ")}}).apply()}
+private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 
 @Composable fun CustomersScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
@@ -60,7 +60,7 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
 
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
-private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ")}}).apply()}
+private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 @Composable fun TeamScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var editingStaff by remember{mutableStateOf<Staff?>(null)};var searchStaff by remember{mutableStateOf("")};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)};var pendingDeleteStaff by remember{mutableStateOf<Staff?>(null)}
  val branches=listOf("كل الفروع")+data.map{it.branch}.distinct();val shown=data.filter{(branch=="كل الفروع"||it.branch==branch)&&(searchStaff.isBlank()||it.name.contains(searchStaff,true)||it.title.contains(searchStaff,true))}
