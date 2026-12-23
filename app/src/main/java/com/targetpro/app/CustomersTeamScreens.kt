@@ -146,10 +146,28 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
  val context=LocalContext.current
+ val contactPicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+  if(result.resultCode==android.app.Activity.RESULT_OK){
+   val uri=result.data?.data
+   if(uri!=null) try {
+    context.contentResolver.query(uri,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,null)?.use{cursor->
+     if(cursor.moveToFirst()){
+      val ni=cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+      val pi=cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+      if(ni>=0)n=cursor.getString(ni).orEmpty()
+      if(pi>=0)p=normalizeDigits(cursor.getString(pi).orEmpty())
+      err=""
+     } else err="جهة الاتصال لا تحتوي على رقم هاتف."
+    } ?: run { err="تعذر قراءة رقم جهة الاتصال." }
+   } catch(_:Exception){err="تعذر قراءة جهة الاتصال. أدخل الرقم يدويًا."}
+  }
+ }
  val customProducts=context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE).getString("custom_products","").orEmpty().split("\n","\\n").filter{it.isNotBlank()}
  val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+customProducts+pr).distinct()
- AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل محتمل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp)){
-  OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف")})
+ AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل محتمل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()).imePadding()){
+  OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")})
+  OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف")},keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Phone))
+  TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار الاسم ورقم الهاتف من جهات الاتصال")}
   Box{OutlinedButton(onClick={menu=true}){Text("المنتج: $pr")};DropdownMenu(menu,{menu=false}){products.forEach{x->DropdownMenuItem(text={Text(x)},onClick={pr=x;menu=false})}}}
   OutlinedTextField(no,{no=it},label={Text("ملاحظات / الخطوة القادمة")},minLines=2);if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={if(n.isBlank())err="اكتب اسم العميل." else save(n.trim(),p.trim(),pr,no.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
@@ -190,7 +208,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val loans=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
  val isLoan=product in loans
  val isCount=product=="العملاء الجدد"||product=="بطاقات الائتمان"
- AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState())){
+ AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()).imePadding()){
   Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
   OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -277,7 +295,7 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
 }
 @Composable private fun StaffDialog(initial:Staff?,close:()->Unit,save:(String,String,String,String,String)->Unit){
  var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var b by remember(initial?.id){mutableStateOf(initial?.branch.orEmpty())};var t by remember(initial?.id){mutableStateOf(initial?.title ?: "موظف")};var tar by remember(initial?.id){mutableStateOf(initial?.target.orEmpty())};var done by remember(initial?.id){mutableStateOf(initial?.done.orEmpty())};var err by remember{mutableStateOf("")}
- AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة موظف" else "تعديل بيانات الموظف")},text={Column(Modifier.heightIn(max=450.dp)){
+ AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة موظف" else "تعديل بيانات الموظف")},text={Column(Modifier.heightIn(max=450.dp).verticalScroll(rememberScrollState()).imePadding()){
   OutlinedTextField(n,{n=it},label={Text("اسم الموظف")});OutlinedTextField(b,{b=it},label={Text("الفرع")});OutlinedTextField(t,{t=it},label={Text("الوظيفة / الدور")})
   OutlinedTextField(tar,{tar=normalizeDigits(it)},label={Text("المستهدف بالجنيه")});OutlinedTextField(done,{done=normalizeDigits(it)},label={Text("المحقق بالجنيه")});if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={val x=tar.toDoubleOrNull()?:0.0;val y=done.toDoubleOrNull()?:0.0;if(n.isBlank()||b.isBlank())err="أدخل اسم الموظف والفرع." else if(x<0||y<0)err="المبالغ غير صحيحة." else save(n.trim(),b.trim(),t.trim(),x.toString(),y.toString())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
