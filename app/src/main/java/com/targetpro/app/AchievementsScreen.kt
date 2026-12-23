@@ -56,6 +56,25 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
 
+fun addAchievementFromCustomer(
+    context: Context, product: String, customer: String, phone: String, amount: Double,
+    status: String, operationDate: String, durationMonths: Int, cycle: String, installmentAmount: Double
+): Boolean {
+    val records = loadAchievementRecords(context).toMutableList()
+    val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
+    val duplicate = records.any { old ->
+        old.product == product && old.status != "مرفوض" &&
+            ((normalizedPhone.isNotBlank() && normalizeDigits(old.phone).filter { it.isDigit() }.takeLast(10) == normalizedPhone) ||
+                (old.customer.trim().equals(customer.trim(), ignoreCase = true) && old.date == operationDate))
+    }
+    if (duplicate) return false
+    records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
+        installmentAmount, cycle, "", 0, durationMonths, phone.trim()))
+    saveAchievementRecords(context, records)
+    syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
+    return true
+}
+
 fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = null): Double {
     val year = LocalDate.now().year
     return loadAchievementRecords(context).filter {
@@ -126,6 +145,9 @@ fun AchievementsScreen() {
                             if (record.product in approvalProducts && record.status != "مرفوض" && record.status != "تم الصرف") {
                                 TextButton(onClick = { selectedRecord = record.id; pendingStatus = "مرفوض" }) { Text(if (record.product == "بطاقات الائتمان") "رفض البطاقة" else "رفض الطلب") }
                             }
+                            if (record.product !in approvalProducts && record.status == "قيد الإجراء") {
+                                OutlinedButton(onClick = { selectedRecord = record.id; pendingStatus = "محقق" }, modifier = Modifier.fillMaxWidth()) { Text("تأكيد تنفيذ العملية") }
+                            }
                         }
                     }
                 }
@@ -168,13 +190,13 @@ fun AchievementsScreen() {
         val record = records.firstOrNull { it.id == recordId }
         if (record != null) AlertDialog(
             onDismissRequest = { selectedRecord = null; pendingStatus = null },
-            title = { Text(when { record.product == "بطاقات الائتمان" && newStatus == "تم الصرف" -> "تأكيد إصدار بطاقة الائتمان"; record.product == "بطاقات الائتمان" -> "تأكيد رفض البطاقة"; newStatus == "تم الصرف" -> "تأكيد صرف القرض"; else -> "تأكيد رفض الطلب" }) },
+            title = { Text(when { newStatus == "محقق" -> "تأكيد تحقيق العملية"; record.product == "بطاقات الائتمان" && newStatus == "تم الصرف" -> "تأكيد إصدار بطاقة الائتمان"; record.product == "بطاقات الائتمان" -> "تأكيد رفض البطاقة"; newStatus == "تم الصرف" -> "تأكيد صرف القرض"; else -> "تأكيد رفض الطلب" }) },
             text = {
                 Column {
                     Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
                     Text(if (record.product == "بطاقات الائتمان") "المنتج: ${record.product}" else "نوع القرض: ${record.product}")
                     Text(if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
-                    Text(if (newStatus == "تم الصرف") { if (record.product == "بطاقات الائتمان") "سيُضاف عدد البطاقات للمحقق تلقائيًا بعد تأكيد الإصدار." else "سيُضاف المبلغ للمحقق تلقائيًا على الشاشة الرئيسية." } else "لن يُضاف هذا الطلب إلى المحقق.")
+                    Text(when (newStatus) { "محقق" -> "سيُضاف الإنجاز إلى المحقق بعد التأكيد."; "تم الصرف" -> if (record.product == "بطاقات الائتمان") "سيُضاف عدد البطاقات للمحقق تلقائيًا بعد تأكيد الإصدار." else "سيُضاف المبلغ للمحقق تلقائيًا على الشاشة الرئيسية."; else -> "لن يُضاف هذا الطلب إلى المحقق." })
                     Text("هل تؤكد؟", modifier = Modifier.padding(top = 8.dp))
                 }
             },
@@ -185,7 +207,7 @@ fun AchievementsScreen() {
                         records[index] = records[index].copy(status = newStatus)
                         saveAchievementRecords(context, records)
                         syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
-                        Toast.makeText(context, if (newStatus == "تم الصرف") "تم الصرف وإضافة الإنجاز تلقائيًا" else "تم رفض الطلب", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, when (newStatus) { "محقق" -> "تم تأكيد الإنجاز"; "تم الصرف" -> "تم الصرف وإضافة الإنجاز تلقائيًا"; else -> "تم رفض الطلب" }, Toast.LENGTH_SHORT).show()
                     }
                     selectedRecord = null
                     pendingStatus = null
