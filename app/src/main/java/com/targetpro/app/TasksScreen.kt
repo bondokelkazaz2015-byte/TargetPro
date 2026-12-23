@@ -22,6 +22,12 @@ private data class WorkTask(val id:String,val title:String,val due:String,val no
 private fun readTasks(c:Context):List<WorkTask> = c.getSharedPreferences("target_pro_tasks",0).getString("items","").orEmpty().lineSequence().mapNotNull { line ->
  val p=line.split("~"); if(p.size==5) WorkTask(p[0],p[1],p[2],p[3],p[4]=="1") else null
 }.toList()
+fun rescheduleOpenTaskReminders(context: Context) {
+    readTasks(context).filter { !it.done && it.due.isNotBlank() }.forEach { task ->
+        scheduleTaskReminder(context, task.id, task.title, task.due)
+    }
+}
+
 private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," ").replace("\r"," ").replace("\n"," "),it.due.replace("~"," ").replace("\r"," ").replace("\n"," "),it.note.replace("~"," ").replace("\r"," ").replace("\n"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
 }
