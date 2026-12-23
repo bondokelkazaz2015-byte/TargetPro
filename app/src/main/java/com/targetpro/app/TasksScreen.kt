@@ -1,7 +1,12 @@
 package com.targetpro.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,6 +28,14 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
 @Composable fun TasksScreen() {
  val c= LocalContext.current
  val tasks= remember { mutableStateListOf<WorkTask>().apply{addAll(readTasks(c))} }
+ var notificationsEnabled by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+ val notificationPermissionLauncher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  notificationsEnabled=granted
+  if(granted)tasks.filter{!it.done}.forEach{scheduleTaskReminder(c,it.id,it.title,it.due)}
+ }
+ LaunchedEffect(tasks.size,notificationsEnabled){
+  if(notificationsEnabled)tasks.filter{!it.done}.forEach{scheduleTaskReminder(c,it.id,it.title,it.due)}
+ }
  var editing by remember{mutableStateOf<WorkTask?>(null)}
  var adding by remember{mutableStateOf(false)}
  var showDone by remember{mutableStateOf(false)}
@@ -31,6 +44,9 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("المهام والمتابعة",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("سجل مواعيد المتابعة والطلبات المطلوب استكمالها.")
+  if(Build.VERSION.SDK_INT>=33&&!notificationsEnabled){
+   OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text("تفعيل تنبيهات مواعيد المهام")}
+  }
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
    Button(onClick={adding=true},modifier=Modifier.weight(1f)){Text("＋ مهمة جديدة")}
    OutlinedButton(onClick={showDone=!showDone}){Text(if(showDone)"إخفاء المنتهية" else "عرض المنتهية")}
@@ -44,7 +60,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
      if(task.due.isNotBlank()) Text("موعد المتابعة: ${task.due}")
      if(task.note.isNotBlank()) Text(task.note)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-      TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
+      TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks);if(task.done)scheduleTaskReminder(c,task.id,task.title,task.due)else cancelTaskReminder(c,task.id)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
       TextButton(onClick={editing=task},enabled=!task.done){Text("تعديل")}
       TextButton(onClick={pendingDelete=task}){Text("حذف")}
      }
@@ -53,18 +69,18 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
   }
  }
  if(adding) TaskDialog(null,onClose={adding=false}) { title,due,note ->
-  tasks.add(WorkTask(UUID.randomUUID().toString(),title,due,note,false));saveTasks(c,tasks);adding=false
+  val newTask=WorkTask(UUID.randomUUID().toString(),title,due,note,false);tasks.add(newTask);saveTasks(c,tasks);scheduleTaskReminder(c,newTask.id,newTask.title,newTask.due);adding=false
   Toast.makeText(c,"تم حفظ المهمة",Toast.LENGTH_SHORT).show()
  }
  editing?.let { task ->
   TaskDialog(task,onClose={editing=null}) { title,due,note ->
    val i=tasks.indexOfFirst{it.id==task.id}
-   if(i>=0){tasks[i]=task.copy(title=title,due=due,note=note);saveTasks(c,tasks)}
+   if(i>=0){tasks[i]=task.copy(title=title,due=due,note=note);saveTasks(c,tasks);cancelTaskReminder(c,task.id);scheduleTaskReminder(c,task.id,title,due)}
    editing=null
    Toast.makeText(c,"تم تحديث المهمة",Toast.LENGTH_SHORT).show()
   }
  }
- pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
+ pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);cancelTaskReminder(c,task.id);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
 }
 @Composable private fun TaskDialog(initial:WorkTask?,onClose:()->Unit,onSave:(String,String,String)->Unit) {
  var title by remember(initial?.id){mutableStateOf(initial?.title.orEmpty())}
