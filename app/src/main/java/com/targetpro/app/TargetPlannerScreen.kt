@@ -210,11 +210,13 @@ fun TargetPlannerScreen() {
                     val action = pendingSaveAction
                     pendingSaveAction = ""
                     val p = "product_$product:"
+                    val previousAmount = prefs.getString(p + "amount", "").orEmpty()
                     val editor = prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", normalizeDigits(baselineAmount))
                         .putString(p + "basePercent", normalizeDigits(baselinePercent)).putString(p + "q1", normalizeDigits(q1))
                         .putString(p + "q2", normalizeDigits(q2)).putString(p + "q3", normalizeDigits(q3)).putString(p + "q4", normalizeDigits(q4))
                     monthlyValues.forEachIndexed { index, monthValue -> editor.putString(p + "m${index + 1}", normalizeDigits(monthValue)) }
                     editor.apply()
+                    recordAudit(context,"مستهدف",product,"حفظ / تعديل","المستهدف الأساسي",previousAmount,baselineAmount)
                     hasSaved = true
                     statusRefresh++
                     if (action == "save_next") {
