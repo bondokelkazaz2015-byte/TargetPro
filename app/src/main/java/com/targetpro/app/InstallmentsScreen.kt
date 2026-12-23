@@ -1,7 +1,10 @@
 package com.targetpro.app
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.provider.ContactsContract
 import android.widget.Toast
@@ -150,6 +153,12 @@ private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
 fun InstallmentsScreen() {
     val context = LocalContext.current
     val entries = remember { mutableStateListOf<InstallmentEntry>().apply { addAll(loadInstallments(context)) } }
+    var notificationsAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsAllowed = granted
+        if (granted) rescheduleOpenInstallmentReminders(context)
+    }
+    LaunchedEffect(Unit) { rescheduleOpenInstallmentReminders(context) }
     val today = LocalDate.now()
     var selectedMonth by remember { mutableStateOf(YearMonth.now().toString()) }
     var selectedYearText by remember { mutableStateOf(YearMonth.now().year.toString()) }
@@ -191,6 +200,11 @@ fun InstallmentsScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("استخدم الفلاتر لعرض الأقساط النشطة أو المسددة بالكامل.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+        if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed) {
+            OutlinedButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Text("تفعيل تنبيهات الأقساط المستحقة والمتأخرة")
+            }
+        }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.weight(1.4f)) {
                 OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الشهر: " + monthNames[selectedMonthNumber - 1]) }
