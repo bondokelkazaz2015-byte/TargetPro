@@ -8,6 +8,7 @@ class TaskReminderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
             rescheduleOpenTaskReminders(context)
+            rescheduleOpenInstallmentReminders(context)
         }
     }
 }
