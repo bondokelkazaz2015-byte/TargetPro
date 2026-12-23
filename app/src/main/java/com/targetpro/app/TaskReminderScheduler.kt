@@ -42,10 +42,12 @@ fun scheduleInstallmentReminder(context: Context, id: String, customer: String, 
         cancelInstallmentReminder(context, id)
         return
     }
-    val triggerAt = dueDate.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    if (triggerAt <= System.currentTimeMillis()) return
+    val dueAt = dueDate.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val triggerAt = if (dueAt > System.currentTimeMillis()) dueAt else
+        LocalDate.now().plusDays(1).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val intent = Intent(context, TaskReminderReceiver::class.java).apply {
         putExtra("reminder_type", "installment")
+        putExtra("reminder_id", id)
         putExtra("task_id", ("installment:$id").hashCode())
         putExtra("task_title", customer)
         putExtra("task_due", dueDate.toString())
