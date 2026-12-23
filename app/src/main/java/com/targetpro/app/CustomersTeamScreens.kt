@@ -1,6 +1,10 @@
 package com.targetpro.app
 
 import android.content.Context
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
@@ -164,6 +168,16 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  var cycleMenu by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
  var confirm by remember{mutableStateOf(false)}
+ val contactPicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+  if(result.resultCode==android.app.Activity.RESULT_OK){
+   val uri=result.data?.data
+   if(uri!=null)try{
+    context.contentResolver.query(uri,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,null)?.use{cursor->
+     if(cursor.moveToFirst()){phone=normalizeDigits(cursor.getString(1).orEmpty());error=""}
+    }
+   }catch(_:Exception){error="تعذر قراءة رقم جهة الاتصال. أدخل الرقم يدويًا."}
+  }
+ }
  val loans=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
  val isLoan=product in loans
  val isCount=product=="العملاء الجدد"||product=="بطاقات الائتمان"
@@ -171,6 +185,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
   OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار رقم الهاتف من جهات الاتصال")}
   OutlinedTextField(amountText,{amountText=normalizeDigits(it);error=""},label={Text(if(isCount)"عدد الحسابات / البطاقات" else "قيمة المحقق بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
   OutlinedTextField(date,{date=normalizeDigits(it);error=""},label={Text("تاريخ العملية (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   if(isLoan){
