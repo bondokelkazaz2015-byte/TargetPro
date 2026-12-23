@@ -66,7 +66,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
      if(task.due.isNotBlank()) Text("موعد المتابعة: ${task.due}")
      if(task.note.isNotBlank()) Text(task.note)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-      TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks);if(task.done)scheduleTaskReminder(c,task.id,task.title,task.due)else cancelTaskReminder(c,task.id)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
+      TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks);recordAudit(c,"مهمة",task.id,if(task.done)"إعادة فتح" else "إتمام", "الحالة",if(task.done)"مكتملة" else "مفتوحة",if(task.done)"مفتوحة" else "مكتملة");if(task.done)scheduleTaskReminder(c,task.id,task.title,task.due)else cancelTaskReminder(c,task.id)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
       TextButton(onClick={editing=task},enabled=!task.done){Text("تعديل")}
       TextButton(onClick={pendingDelete=task}){Text("حذف")}
      }
@@ -75,18 +75,18 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
   }
  }
  if(adding) TaskDialog(null,onClose={adding=false}) { title,due,note ->
-  val newTask=WorkTask(UUID.randomUUID().toString(),title,due,note,false);tasks.add(newTask);saveTasks(c,tasks);scheduleTaskReminder(c,newTask.id,newTask.title,newTask.due);adding=false
+  val newTask=WorkTask(UUID.randomUUID().toString(),title,due,note,false);tasks.add(newTask);saveTasks(c,tasks);recordAudit(c,"مهمة",newTask.id,"إضافة","العنوان","",title);scheduleTaskReminder(c,newTask.id,newTask.title,newTask.due);adding=false
   Toast.makeText(c,"تم حفظ المهمة",Toast.LENGTH_SHORT).show()
  }
  editing?.let { task ->
   TaskDialog(task,onClose={editing=null}) { title,due,note ->
    val i=tasks.indexOfFirst{it.id==task.id}
-   if(i>=0){tasks[i]=task.copy(title=title,due=due,note=note);saveTasks(c,tasks);cancelTaskReminder(c,task.id);scheduleTaskReminder(c,task.id,title,due)}
+   if(i>=0){tasks[i]=task.copy(title=title,due=due,note=note);saveTasks(c,tasks);recordAudit(c,"مهمة",task.id,"تعديل","العنوان / الموعد / الملاحظات",task.title+" / "+task.due,title+" / "+due);cancelTaskReminder(c,task.id);scheduleTaskReminder(c,task.id,title,due)}
    editing=null
    Toast.makeText(c,"تم تحديث المهمة",Toast.LENGTH_SHORT).show()
   }
  }
- pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);cancelTaskReminder(c,task.id);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
+ pendingDelete?.let { task -> AlertDialog(onDismissRequest={pendingDelete=null},title={Text("تأكيد حذف المهمة")},text={Text("هل تؤكد حذف «${task.title}»؟")},confirmButton={TextButton(onClick={tasks.removeAll{it.id==task.id};saveTasks(c,tasks);recordAudit(c,"مهمة",task.id,"حذف","العنوان",task.title,"");cancelTaskReminder(c,task.id);pendingDelete=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDelete=null}){Text("إلغاء")}}) }
 }
 @Composable private fun TaskDialog(initial:WorkTask?,onClose:()->Unit,onSave:(String,String,String)->Unit) {
  var title by remember(initial?.id){mutableStateOf(initial?.title.orEmpty())}
