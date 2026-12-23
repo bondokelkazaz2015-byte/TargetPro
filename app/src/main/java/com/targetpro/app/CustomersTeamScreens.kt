@@ -21,8 +21,8 @@ import androidx.compose.ui.unit.dp
 import java.util.UUID
 
 private data class Lead(val id:String,val name:String,val phone:String,val product:String,val stage:String,val note:String)
-private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد الاستكمال","طلب مقدم","عميل حالي","معتذر")
-private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
+private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد التنفيذ","طلب مقدم","عميل حالي","معتذر")
+private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],if(p[4]=="مستندات قيد التنفيذ")"مستندات قيد التنفيذ" else p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 
 private data class CustomerInteraction(val leadId:String,val customer:String,val phone:String,val date:String,val event:String,val details:String)
@@ -71,7 +71,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   val old=leads[index]
   val nextStage=when{
    old.stage=="عميل حالي"->"عميل حالي"
-   requestedStage=="طلب مقدم" && old.stage in listOf("مستندات قيد الاستكمال","طلب مقدم")->old.stage
+   requestedStage=="طلب مقدم" && old.stage in listOf("مستندات قيد التنفيذ","طلب مقدم")->old.stage
    else->requestedStage
   }
   leads[index]=old.copy(name=name.trim().ifBlank{old.name},phone=phone.ifBlank{old.phone},product=product,stage=nextStage)
@@ -113,7 +113,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
      DropdownMenu(sm,{sm=false}){stages.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
       val i=data.indexOfFirst{it.id==lead.id}
-      if(stage=="مستندات قيد الاستكمال"||stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
+      if(stage=="مستندات قيد التنفيذ"||stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
       else if(i>=0){data[i]=lead.copy(stage=stage);writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"تغيير مرحلة العميل","${lead.stage} ← $stage")}
       sm=false
      })}}
@@ -145,7 +145,9 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
- val products=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")
+ val context=LocalContext.current
+ val customProducts=context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE).getString("custom_products","").orEmpty().split("\\n","\\\\n").filter{it.isNotBlank()}
+ val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+customProducts+pr).distinct()
  AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل محتمل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp)){
   OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف")})
   Box{OutlinedButton(onClick={menu=true}){Text("المنتج: $pr")};DropdownMenu(menu,{menu=false}){products.forEach{x->DropdownMenuItem(text={Text(x)},onClick={pr=x;menu=false})}}}
