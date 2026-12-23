@@ -47,13 +47,13 @@ private fun readAudit(context:Context):List<AuditEntry> =
         }.toList()
 
 @Composable
-fun AuditLogScreen() {
+fun AuditLogScreen(modifier: Modifier = Modifier) {
     val context=LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     val entries=remember(refresh){readAudit(context)}
     val filtered=entries.filter { query.isBlank() || listOf(it.entity,it.entityId,it.action,it.field,it.oldValue,it.newValue,it.actor,it.branch).any{v->v.contains(query,true)} }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("سجل التغييرات",style=MaterialTheme.typography.headlineSmall)
         Text("يسجل العمليات والتعديلات التي تم ربطها بالسجل داخل التطبيق.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(top=10.dp),label={Text("بحث في السجل")},singleLine=true)
