@@ -8,6 +8,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -59,10 +61,16 @@ fun renameAchievementProduct(context: Context, oldName: String, newName: String)
 }
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
+    val safe: (String) -> String = { value -> value.replace("~", " ").replace("\r", " ").replace("\n", " ").trim() }
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " ").replace("\r", " ").replace("\n", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ").replace("\r", " ").replace("\n", " "), it.employee.replace("~", " "), it.branch.replace("~", " ")).joinToString("~")
+        listOf(it.id, it.product, safe(it.customer), it.amount.toString(), safe(it.status), safe(it.date),
+            it.installmentAmount.toString(), safe(it.installmentCycle), safe(it.firstInstallmentDate),
+            it.installmentCount.toString(), it.loanDurationMonths.toString(), safe(it.phone),
+            safe(it.employee), safe(it.branch)).joinToString("~")
     }
-    context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
+    val prefs = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE)
+    val saved = prefs.edit().putString("records", raw).commit()
+    saved && prefs.getString("records", null) == raw
 }
 
 fun addAchievementFromCustomer(
@@ -255,12 +263,16 @@ fun AchievementsScreen() {
             onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, operationDate, employee, branch ->
                 val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone, employee, branch)
                 records.add(record)
-                saveAchievementRecords(context, records)
-                recordAudit(context,"إنجاز / طلب",record.id,"إضافة", "المنتج / العميل / المبلغ / الحالة", "", product+" / "+customer+" / "+englishNumber(amount)+" / "+status, employee, branch)
-                syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
-                recordCustomerInteraction(context, customer.trim(), phone.trim(), "تسجيل عملية جديدة", product + " • الحالة: " + status + " • المبلغ/العدد: " + englishNumber(amount) + " • التاريخ: " + operationDate + " • الموظف: " + employee + " • الفرع: " + branch)
-                Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
-                showAdd = false
+                if (!saveAchievementRecords(context, records)) {
+                    records.removeAll { it.id == record.id }
+                    Toast.makeText(context, "تعذر حفظ الإنجاز على الجهاز. لم يتم إغلاق الشاشة؛ حاول مرة أخرى.", Toast.LENGTH_LONG).show()
+                } else {
+                    recordAudit(context,"إنجاز / طلب",record.id,"إضافة", "المنتج / العميل / المبلغ / الحالة", "", product+" / "+customer+" / "+englishNumber(amount)+" / "+status, employee, branch)
+                    syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
+                    recordCustomerInteraction(context, customer.trim(), phone.trim(), "تسجيل عملية جديدة", product + " • الحالة: " + status + " • المبلغ/العدد: " + englishNumber(amount) + " • التاريخ: " + operationDate)
+                    Toast.makeText(context, if (status == "محقق") "تم حفظ الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم حفظ طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم حفظ طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
+                    showAdd = false
+                }
             }
         )
     }
@@ -334,8 +346,8 @@ private fun AddAchievementDialog(
     var branch by remember { mutableStateOf("غير محدد") }
     var employeeMenu by remember { mutableStateOf(false) }
     var branchMenu by remember { mutableStateOf(false) }
-    val employees = listOf("غير محدد") + teamStaffNames(context)
-    val branches = listOf("غير محدد") + teamBranchNames(context)
+    val employees = listOf("غير محدد")
+    val branches = listOf("غير محدد")
     var amountText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("12") }
     var installmentText by remember { mutableStateOf("") }
@@ -370,7 +382,7 @@ private fun AddAchievementDialog(
         onDismissRequest = onDismiss,
         title = { Text("إضافة عملية جديدة") },
         text = {
-            Column(Modifier.heightIn(max = 500.dp)) {
+            Column(Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()).imePadding()) {
                 Box {
                     OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
@@ -378,22 +390,8 @@ private fun AddAchievementDialog(
                     }
                 }
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Box {
-                    OutlinedButton(onClick = { employeeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الموظف المسؤول: $employee") }
-                    DropdownMenu(expanded = employeeMenu, onDismissRequest = { employeeMenu = false }) {
-                        employees.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = {
-                            employee = option
-                            if (option != "غير محدد") branch = teamBranchForStaff(context, option).ifBlank { branch }
-                            employeeMenu = false
-                        }) }
-                    }
-                }
-                Box {
-                    OutlinedButton(onClick = { branchMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الفرع: $branch") }
-                    DropdownMenu(expanded = branchMenu, onDismissRequest = { branchMenu = false }) {
-                        branches.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { branch = option; branchMenu = false }) }
-                    }
-                }
+                OutlinedTextField(phone, { phone = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم موبايل العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
+                TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.fillMaxWidth()) { Text("اختيار الاسم ورقم الموبايل من جهات الاتصال") }
                 OutlinedTextField(operationDate, { operationDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ تحقيق العملية (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(amountText, { raw ->
                     val normalized = normalizeDigits(raw)
@@ -410,8 +408,6 @@ private fun AddAchievementDialog(
                             }
                         }
                     }
-                    OutlinedTextField(phone, { phone = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم موبايل العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.fillMaxWidth()) { Text("اختيار العميل ورقم الموبايل من جهات الاتصال") }
                     OutlinedTextField(installmentText, { installmentText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Text("سيتم حساب عدد الأقساط تلقائيًا من مدة القرض والدورية.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -431,9 +427,7 @@ private fun AddAchievementDialog(
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
                     isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
-                    employees.size > 1 && employee == "غير محدد" -> error = "اختر الموظف المسؤول عن العملية."
-                    branches.size > 1 && branch == "غير محدد" -> error = "اختر الفرع."
-                    else -> onSave(product, customer.trim(), if (isLoan) phone.trim() else "", amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate, employee, branch)
+                     else -> onSave(product, customer.trim(), phone.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate, "", "")
                 }
             }) { Text("حفظ العملية") }
         },
