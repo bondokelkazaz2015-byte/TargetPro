@@ -60,7 +60,7 @@ fun renameAchievementProduct(context: Context, oldName: String, newName: String)
     }
 }
 
-private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
+private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>): Boolean {
     val safe: (String) -> String = { value -> value.replace("~", " ").replace("\r", " ").replace("\n", " ").trim() }
     val raw = records.joinToString("\n") {
         listOf(it.id, it.product, safe(it.customer), it.amount.toString(), safe(it.status), safe(it.date),
@@ -70,7 +70,7 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
     }
     val prefs = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE)
     val saved = prefs.edit().putString("records", raw).commit()
-    saved && prefs.getString("records", null) == raw
+    return saved && prefs.getString("records", null) == raw
 }
 
 fun addAchievementFromCustomer(
@@ -207,7 +207,7 @@ fun achievedAmountForIncentiveGroup(context: Context, group: String): Double {
 }
 
 @Composable
-fun AchievementsScreen() {
+fun AchievementsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val records = remember { mutableStateListOf<AchievementRecord>().apply { addAll(loadAchievementRecords(context)) } }
     var showAdd by remember { mutableStateOf(false) }
@@ -215,7 +215,7 @@ fun AchievementsScreen() {
     var selectedRecord by remember { mutableStateOf<String?>(null) }
     var showDisbursementForm by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
         Text("تسجيل الإنجازات والعمليات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("سجّل العملية مرة واحدة، وسيُضاف المحقق تلقائيًا عند استيفاء شروط المنتج.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
         Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text("＋ إضافة قرض أو وديعة أو عميل أو بطاقة") }
