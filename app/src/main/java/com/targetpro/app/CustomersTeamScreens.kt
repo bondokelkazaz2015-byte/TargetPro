@@ -125,11 +125,11 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);recordCustomerInteraction(c,n,p,"إضافة عميل محتمل","تم إنشاء سجل العميل.");add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
  editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data);recordCustomerInteraction(c,n,p,"تعديل بيانات العميل","تم تحديث بيانات العميل أو المنتج أو الملاحظات.")};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
  conversionLead?.let{lead->
-  LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment->
+  LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment,employee,branch->
    val loan=product in listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
    val card=product=="بطاقات الائتمان"
    val status=if(conversionStage=="عميل حالي"&&!loan&&!card)"محقق" else "قيد الإجراء"
-   val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment)
+   val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment,employee,branch)
    if(ok){
     recordCustomerInteraction(c,lead.name,phone,"تسجيل عملية من العميل","$product • القيمة/العدد: ${englishNumber(amount)} • تاريخ العملية: $date • المرحلة: $conversionStage")
     val index=data.indexOfFirst{it.id==lead.id}
@@ -152,13 +152,19 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  }},confirmButton={TextButton(onClick={if(n.isBlank())err="اكتب اسم العميل." else save(n.trim(),p.trim(),pr,no.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
 }
 
-@Composable private fun LeadConversionDialog(lead:Lead,stage:String,close:()->Unit,save:(String,String,Double,String,Int,String,Double)->Unit){
+@Composable private fun LeadConversionDialog(lead:Lead,stage:String,close:()->Unit,save:(String,String,Double,String,Int,String,Double,String,String)->Unit){
  val context=LocalContext.current
  val prefs=remember{context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)}
  val custom=(prefs.getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()})
  val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+custom).distinct()
  var product by remember(lead.id){mutableStateOf(lead.product)}
  var phone by remember(lead.id){mutableStateOf(lead.phone)}
+ var employee by remember(lead.id){mutableStateOf("غير محدد")}
+ var branch by remember(lead.id){mutableStateOf("غير محدد")}
+ var employeeMenu by remember{mutableStateOf(false)}
+ var branchMenu by remember{mutableStateOf(false)}
+ val employees=listOf("غير محدد")+teamStaffNames(context)
+ val branches=listOf("غير محدد")+teamBranchNames(context)
  var amountText by remember(lead.id){mutableStateOf("")}
  var date by remember(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
  var duration by remember(lead.id){mutableStateOf("12")}
@@ -186,6 +192,8 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
   OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار رقم الهاتف من جهات الاتصال")}
+  Box{OutlinedButton(onClick={employeeMenu=true},modifier=Modifier.fillMaxWidth()){Text("الموظف المسؤول: $employee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employees.forEach{option->DropdownMenuItem(text={Text(option)},onClick={employee=option;if(option!="غير محدد"){branch=teamBranchForStaff(context,option).ifBlank{branch}};employeeMenu=false})}}}
+  Box{OutlinedButton(onClick={branchMenu=true},modifier=Modifier.fillMaxWidth()){Text("الفرع: $branch")};DropdownMenu(branchMenu,{branchMenu=false}){branches.forEach{option->DropdownMenuItem(text={Text(option)},onClick={branch=option;branchMenu=false})}}}
   OutlinedTextField(amountText,{amountText=normalizeDigits(it);error=""},label={Text(if(isCount)"عدد الحسابات / البطاقات" else "قيمة المحقق بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
   OutlinedTextField(date,{date=normalizeDigits(it);error=""},label={Text("تاريخ العملية (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   if(isLoan){
@@ -221,11 +229,14 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    Text("تاريخ العملية: $date")
    if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("دورية القسط: $cycle");Text("مبلغ القسط: ${englishNumber(parseLocalizedDouble(installment)?:0.0)} جنيه")}
    Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
-  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
+  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
  }
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
+fun teamStaffNames(c:Context):List<String> = readStaff(c).map{it.name}.filter{it.isNotBlank()}.distinct()
+fun teamBranchNames(c:Context):List<String> = readStaff(c).map{it.branch}.filter{it.isNotBlank()}.distinct()
+fun teamBranchForStaff(c:Context,name:String):String = readStaff(c).firstOrNull{it.name==name}?.branch.orEmpty()
 private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 @Composable fun TeamScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Staff>().apply{addAll(readStaff(c))}};var add by remember{mutableStateOf(false)};var editingStaff by remember{mutableStateOf<Staff?>(null)};var searchStaff by remember{mutableStateOf("")};var branch by remember{mutableStateOf("كل الفروع")};var menu by remember{mutableStateOf(false)};var pendingDeleteStaff by remember{mutableStateOf<Staff?>(null)}
