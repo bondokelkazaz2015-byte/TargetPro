@@ -76,14 +76,14 @@ private fun writePdf(c:Context,uri:Uri){
  val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroup(c,g) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / 1_000_000.0) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-  Text("تصدير ملخص الأداء السنوي وضبط نسب الحوافز لكل نشاط.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+  Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
   Text("تصدير التقارير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
   Button(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel (CSV)")}
   OutlinedButton(onClick={pdfLauncher.launch("TargetPro-Report.pdf")},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
   Text("يشمل التقرير المستهدف السنوي والمحقق والمتبقي ونسبة الإنجاز لكل منتج.",style=MaterialTheme.typography.bodySmall)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("إعداد قيمة الحافز مقابل المحقق",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){incentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rate_$g","0").orEmpty();menu=false})}}}
+  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){incentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
   OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text("قيمة الحافز بالجنيه لكل 1,000,000 جنيه محقق")},modifier=Modifier.fillMaxWidth())
   Text("مثال: 5,000 جنيه لكل مليون ودائع، و6,000 جنيه لكل مليون قروض.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Button(onClick={val r=parseLocalizedDouble(rate);if(r==null||r<0)Toast.makeText(c,"أدخل قيمة حافز صحيحة",Toast.LENGTH_SHORT).show()else{prefs.edit().putString("rewardPerMillion_$group",r.toString()).apply();Toast.makeText(c,"تم حفظ قيمة حافز $group",Toast.LENGTH_SHORT).show()}},Modifier.fillMaxWidth()){Text("حفظ قيمة الحافز")}
