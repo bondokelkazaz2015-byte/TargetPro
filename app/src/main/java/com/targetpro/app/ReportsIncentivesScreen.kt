@@ -37,7 +37,9 @@ private fun reportRows(c:Context):List<List<String>>{
 }
 private fun csvText(c:Context):String{
  val rows=reportRows(c)
- return (listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows).joinToString("\n"){row->row.joinToString(","){v->"\""+v.replace("\"","\"\"")+"\""}}
+ val summary=listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows
+ val attribution=listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية"))+achievementAttributionRows(c)
+ return (summary+listOf(emptyList())+listOf(listOf("تفصيل الإنجازات حسب الموظف والفرع"))+attribution).joinToString("\n"){row->row.joinToString(","){v->"\"" + v.replace("\"","\"\"") + "\""}}
 }
 private fun writePdf(c:Context,uri:Uri){
  val doc=PdfDocument()
