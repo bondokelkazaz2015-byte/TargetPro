@@ -1,7 +1,7 @@
 package com.targetpro.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
@@ -20,20 +20,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 
 private val Blue = Color(0xFF1769D2)
 private val Orange = Color(0xFFFF922E)
 private val Products = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TargetProApp() }
+        setContent { SecurityGate { TargetProApp() } }
     }
 }
 
 @Composable
 private fun TargetProApp() {
+    val securityContext = LocalContext.current
+    var lockEnabled by remember {
+        mutableStateOf(securityContext.getSharedPreferences("target_pro_security", 0).getBoolean("lock_enabled", false))
+    }
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(false) }
     var showPlanner by remember { mutableStateOf(false) }
@@ -86,6 +91,22 @@ private fun TargetProApp() {
                     }
                     Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("المهام والمتابعة")
+                    }
+                    Button(onClick = {
+                        securityContext.getSharedPreferences("target_pro_security", 0).edit().putBoolean("lock_enabled", true).apply()
+                        lockEnabled = true
+                        Toast.makeText(securityContext, "تم تفعيل القفل. سيطلب البصمة أو رمز الهاتف عند فتح التطبيق مرة أخرى.", Toast.LENGTH_LONG).show()
+                    }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), enabled = !lockEnabled) {
+                        Text("تفعيل قفل البصمة أو الوجه")
+                    }
+                    if (lockEnabled) {
+                        OutlinedButton(onClick = {
+                            securityContext.getSharedPreferences("target_pro_security", 0).edit().putBoolean("lock_enabled", false).apply()
+                            lockEnabled = false
+                            Toast.makeText(securityContext, "تم إيقاف قفل التطبيق.", Toast.LENGTH_SHORT).show()
+                        }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                            Text("إيقاف قفل التطبيق")
+                        }
                     }
                     Text("إدارة العملاء والفريق والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
                 }
