@@ -22,8 +22,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
 
-private val Blue = Color(0xFF1769D2)
-private val Orange = Color(0xFFFF922E)
+private val Blue = Color(0xFF155EEF)
+private val Teal = Color(0xFF0F9D9A)
+private val Orange = Color(0xFFFFB547)
 private val Products = listOf("العملاء الجدد", "القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة", "الودائع والشهادات", "بطاقات الائتمان")
 
 class MainActivity : FragmentActivity() {
@@ -46,10 +47,18 @@ private fun TargetProApp() {
     var showReports by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
     var showAudit by remember { mutableStateOf(false) }
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
+    MaterialTheme(colorScheme = if (dark) darkColorScheme(
+        primary = Color(0xFF83B9FF), secondary = Color(0xFF55D6C8),
+        tertiary = Color(0xFFFFC66D), surface = Color(0xFF172334),
+        background = Color(0xFF101A29)
+    ) else lightColorScheme(
+        primary = Blue, secondary = Teal, tertiary = Orange,
+        surface = Color(0xFFFFFFFF), background = Color(0xFFF3F7FC),
+        surfaceVariant = Color(0xFFE8F0FA)
+    )) {
         Scaffold(topBar = {
-            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("Target Pro", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 12.sp) }
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column { Text("Target Pro", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 IconButton(onClick = { dark = !dark }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange) }
             }
         }, bottomBar = {
@@ -193,15 +202,18 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                 else -> "واصل التقدم"
             }
             var expanded by remember(product) { mutableStateOf(false) }
-            Card(Modifier.fillMaxWidth().padding(bottom = 7.dp).clickable { expanded = !expanded }, shape = RoundedCornerShape(13.dp)) {
+            Card(Modifier.fillMaxWidth().padding(bottom = 9.dp).clickable { expanded = !expanded },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(product, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
                         Text(if (target > 0) "${String.format(java.util.Locale.US, "%.1f", percent)}%" else "لم يسجل بعد",
-                            color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            color = if (percent >= 100) Color(0xFF16834A) else MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.fillMaxWidth().padding(top = 8.dp).height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(20.dp))) {
-                        Box(Modifier.fillMaxWidth(progress).height(8.dp).background(Brush.horizontalGradient(listOf(Color(0xFFF8B4B4), Color(0xFFEF4444), Color(0xFF7F1D1D))), RoundedCornerShape(20.dp)))
+                        Box(Modifier.fillMaxWidth(progress).height(8.dp).background(Brush.horizontalGradient(listOf(Color(0xFF39B8C5), Color(0xFF2479E8), Color(0xFF155EEF))), RoundedCornerShape(20.dp)))
                     }
                     if (expanded) {
                         Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
