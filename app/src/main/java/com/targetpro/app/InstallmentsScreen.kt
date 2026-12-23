@@ -105,6 +105,7 @@ private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) 
         "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}"
     }
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
+    syncInstallmentReminders(context, entries)
 }
 
 fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
@@ -116,6 +117,21 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
     }
     entries.addAll(generated)
     saveInstallments(context, entries)
+}
+
+private fun installmentReminderId(item: InstallmentEntry): String =
+    "${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
+
+private fun syncInstallmentReminders(context: Context, entries: List<InstallmentEntry>) {
+    entries.forEach { item ->
+        val id = installmentReminderId(item)
+        if (item.isPaid) cancelInstallmentReminder(context, id)
+        else scheduleInstallmentReminder(context, id, item.customer, item.dueDate, item.remaining)
+    }
+}
+
+fun rescheduleOpenInstallmentReminders(context: Context) {
+    syncInstallmentReminders(context, loadInstallments(context).filter { !it.isPaid })
 }
 
 private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
