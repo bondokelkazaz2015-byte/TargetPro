@@ -58,7 +58,10 @@ private fun writePdf(c:Context,uri:Uri){
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};var rate by remember(group){mutableStateOf(prefs.getString("rate_$group","0").orEmpty())};var menu by remember{mutableStateOf(false)}
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
- val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0\n val actualAmount=achievedAmountForIncentiveGroup(c,group)\n val actualIncentive=actualAmount*rateValue/100.0
+ val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
+ val actualAmount=achievedAmountForIncentiveGroup(c,group)
+ val actualIncentive=actualAmount*rateValue/100.0
+ val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroup(c,g) * ((parseLocalizedDouble(prefs.getString("rate_$g","0").orEmpty()) ?: 0.0) / 100.0) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط نسب الحوافز لكل نشاط.",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -84,6 +87,10 @@ private fun writePdf(c:Context,uri:Uri){
    Text("محقق فئة $group: ${englishNumber(actualAmount)}")
    Text("الحافز التقديري لهذه الفئة: ${englishNumber(actualIncentive)} جنيه",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
    Text("يُحتسب فقط ما حالته «تم الصرف» أو «محقق» خلال السنة الحالية، وبنسبة الفئة المحفوظة أعلاه.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  }}
+  Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
+   Text("إجمالي الحوافز التقديرية لكل الفئات خلال السنة",fontWeight=FontWeight.Bold)
+   Text("${englishNumber(totalActualIncentive)} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
   }}
   Text("المحاكي تقديري، ويعتمد على النسب التي تدخلها يدويًا؛ لا يمثل لائحة حوافز رسمية.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
  }
