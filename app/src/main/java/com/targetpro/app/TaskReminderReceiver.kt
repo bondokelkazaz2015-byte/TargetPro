@@ -28,7 +28,7 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("task_title").orEmpty().ifBlank { "مهمة متابعة" }
         val due = intent.getStringExtra("task_due").orEmpty()
         val isInstallment = intent.getStringExtra("reminder_type") == "installment"
-        val installmentOverdue = isInstallment && try { java.time.LocalDate.parse(due).isBefore(java.time.LocalDate.now()) } catch (_: Exception) { false }
+        val installmentOverdue = isInstallment && (try { java.time.LocalDate.parse(due).isBefore(java.time.LocalDate.now()) } catch (_: Exception) { false })
         val contentTitle = if (installmentOverdue) "قسط متأخر: $title" else if (isInstallment) "قسط مستحق: $title" else "موعد متابعة: $title"
         val contentText = if (isInstallment) {
             val remaining = intent.getDoubleExtra("installment_remaining", 0.0)
