@@ -1,6 +1,7 @@
 package com.targetpro.app
 
 import android.content.Context
+import android.content.Intent
 import android.util.Base64
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +47,23 @@ private fun readAudit(context:Context):List<AuditEntry> =
             } catch(_:Exception){null}
         }.toList()
 
+private fun csvCell(value:String):String = "\"" + value.replace("\"", "\"\"") + "\""
+
+private fun shareAuditCsv(context:Context, entries:List<AuditEntry>) {
+    val header=listOf("التاريخ","القسم","المعرف","الإجراء","الحقل","القيمة السابقة","القيمة الجديدة","الموظف","الفرع")
+    val rows=entries.map { e -> listOf(
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(Date(e.timestamp)),
+        e.entity,e.entityId,e.action,e.field,e.oldValue,e.newValue,e.actor,e.branch
+    ) }
+    val csv=(listOf(header)+rows).joinToString("\\n") { row -> row.joinToString(",") { csvCell(it) } }
+    val send=Intent(Intent.ACTION_SEND).apply {
+        type="text/csv"
+        putExtra(Intent.EXTRA_SUBJECT,"سجل تغييرات Target Pro")
+        putExtra(Intent.EXTRA_TEXT,csv)
+    }
+    context.startActivity(Intent.createChooser(send,"مشاركة سجل التغييرات"))
+}
+
 @Composable
 fun AuditLogScreen(modifier: Modifier = Modifier) {
     val context=LocalContext.current
@@ -59,7 +77,10 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
         OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(top=10.dp),label={Text("بحث في السجل")},singleLine=true)
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
             Text("عدد السجلات: ${filtered.size}")
-            TextButton(onClick={refresh++}){Text("تحديث")}
+            Row {
+                TextButton(onClick={refresh++}){Text("تحديث")}
+                TextButton(onClick={ { shareAuditCsv(context,filtered) } },enabled=filtered.isNotEmpty()){Text("تصدير CSV")}
+            }
         }
         if(filtered.isEmpty()) Text("لا توجد تغييرات مسجلة حتى الآن.",modifier=Modifier.padding(top=16.dp))
         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
