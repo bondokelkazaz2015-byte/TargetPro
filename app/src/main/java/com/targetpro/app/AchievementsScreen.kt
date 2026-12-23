@@ -51,7 +51,7 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
 
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>) {
     val raw = records.joinToString("\n") {
-        listOf(it.id, it.product, it.customer.replace("~", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ")).joinToString("~")
+        listOf(it.id, it.product, it.customer.replace("~", " ").replace("\r", " ").replace("\n", " "), it.amount.toString(), it.status, it.date, it.installmentAmount.toString(), it.installmentCycle, it.firstInstallmentDate, it.installmentCount.toString(), it.loanDurationMonths.toString(), it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")).joinToString("~")
     }
     context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).edit().putString("records", raw).apply()
 }
