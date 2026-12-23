@@ -3,6 +3,7 @@ package com.targetpro.app
 import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +60,18 @@ private fun TargetProApp() {
     var showReports by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
     var showAudit by remember { mutableStateOf(false) }
+    var showExitConfirmation by remember { mutableStateOf(false) }
+    BackHandler {
+        when {
+            showAudit -> showAudit = false
+            showTasks -> showTasks = false
+            showReports -> showReports = false
+            showProducts -> showProducts = false
+            showPlanner -> showPlanner = false
+            tab != 0 -> tab = 0
+            else -> showExitConfirmation = true
+        }
+    }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(
         primary = Color(0xFF83B9FF), secondary = Color(0xFF55D6C8),
         tertiary = Color(0xFFFFC66D), surface = Color(0xFF172334),
@@ -78,7 +91,7 @@ private fun TargetProApp() {
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
+                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null, modifier = Modifier.size(22.dp)) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) })
             } }
         }) { padding ->
             when {
@@ -143,6 +156,24 @@ private fun TargetProApp() {
                     Text("إدارة العملاء والفريق والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
                 }
             }
+        }
+        if (showExitConfirmation) {
+            AlertDialog(
+                onDismissRequest = { showExitConfirmation = false },
+                icon = { Icon(Icons.Default.ExitToApp, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                title = { Text("تأكيد الخروج", fontWeight = FontWeight.Bold) },
+                text = { Text("هل تريد الخروج من برنامج Target Pro؟") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showExitConfirmation = false
+                        finish()
+                    }) { Text("خروج", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showExitConfirmation = false }) { Text("إلغاء") }
+                },
+                shape = RoundedCornerShape(22.dp)
+            )
         }
     }
 }
