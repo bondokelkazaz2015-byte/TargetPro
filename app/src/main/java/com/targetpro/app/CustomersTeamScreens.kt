@@ -21,25 +21,30 @@ private val stages=listOf("عميل محتمل","تم التواصل","مستن�
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 
-private data class CustomerInteraction(val customer:String,val phone:String,val date:String,val event:String,val details:String)
+private data class CustomerInteraction(val leadId:String,val customer:String,val phone:String,val date:String,val event:String,val details:String)
 private fun readCustomerInteractions(c:Context,lead:Lead):List<CustomerInteraction>{
  val phone=normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)
  return c.getSharedPreferences("target_pro_crm",0).getString("interactions","").orEmpty().lineSequence().mapNotNull{line->
-  val p=line.split("~");if(p.size<5)null else CustomerInteraction(p[0],p[1],p[2],p[3],p[4])
+  val p=line.split("~");if(p.size<5)null else CustomerInteraction(p.getOrNull(5).orEmpty(),p[0],p[1],p[2],p[3],p[4])
  }.filter{entry->
   val entryPhone=normalizeDigits(entry.phone).filter{it.isDigit()}.takeLast(10)
-  (phone.isNotBlank()&&entryPhone==phone)||entry.customer.trim().equals(lead.name.trim(),true)
+  entry.leadId==lead.id || (phone.isNotBlank()&&entryPhone==phone) || entry.customer.trim().equals(lead.name.trim(),true)
  }.sortedByDescending{it.date}.toList()
 }
 fun recordCustomerInteraction(c:Context,name:String,phone:String,event:String,details:String){
  val prefs=c.getSharedPreferences("target_pro_crm",0)
- val safe={v:String->v.replace("~"," ").replace("\\r"," ").replace("\\n"," ").trim()}
+ val safe={v:String->v.replace("~"," ").replace("\r"," ").replace("\n"," ").trim()}
+ val leads=readLeads(c)
+ val digits=normalizeDigits(phone).filter{it.isDigit()}.takeLast(10)
+ val matched=leads.firstOrNull{lead->
+  val leadDigits=normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)
+  (digits.isNotBlank()&&leadDigits==digits)||lead.name.trim().equals(name.trim(),true)
+ }
  val date=java.time.LocalDateTime.now().toString()
- val row=listOf(safe(name),safe(phone),date,safe(event),safe(details)).joinToString("~")
+ val row=listOf(safe(name),safe(phone),date,safe(event),safe(details),matched?.id.orEmpty()).joinToString("~")
  val old=prefs.getString("interactions","").orEmpty()
- prefs.edit().putString("interactions",if(old.isBlank())row else old+"\\n"+row).apply()
+ prefs.edit().putString("interactions",if(old.isBlank())row else old+"\n"+row).apply()
 }
-
 
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
  val leads=readLeads(c).toMutableList()
