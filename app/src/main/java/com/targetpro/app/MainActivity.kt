@@ -34,6 +34,7 @@ private val Products = listOf("العملاء الجدد", "القروض الز�
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         setContent { SecurityGate { TargetProApp() } }
     }
 
@@ -187,7 +188,7 @@ private fun TargetProApp() {
                             Text("إيقاف قفل التطبيق")
                         }
                     }
-                    Text("إدارة العملاء والفريق والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
+                    Text("إدارة العملاء والمستهدفات والتقارير والحوافز متاحة من الشاشات المخصصة.", modifier = Modifier.padding(top = 12.dp))
                 }
             }
         }
