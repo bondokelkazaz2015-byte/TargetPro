@@ -55,7 +55,7 @@ private fun shareAuditCsv(context:Context, entries:List<AuditEntry>) {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).format(Date(e.timestamp)),
         e.entity,e.entityId,e.action,e.field,e.oldValue,e.newValue,e.actor,e.branch
     ) }
-    val csv=(listOf(header)+rows).joinToString("\\n") { row -> row.joinToString(",") { csvCell(it) } }
+    val csv=(listOf(header)+rows).joinToString("\n") { row -> row.joinToString(",") { csvCell(it) } }
     val send=Intent(Intent.ACTION_SEND).apply {
         type="text/csv"
         putExtra(Intent.EXTRA_SUBJECT,"سجل تغييرات Target Pro")
