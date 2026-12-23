@@ -67,6 +67,24 @@ fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = 
     }.sumOf { it.amount }
 }
 
+
+fun achievedAmountForIncentiveGroup(context: Context, group: String): Double {
+    val products = when (group) {
+        "الودائع والشهادات" -> listOf("الودائع والشهادات")
+        "القروض المضمونة" -> listOf("القروض المضمنة")
+        "القروض غير المضمونة" -> listOf("القروض غير المضمنة")
+        "القروض الزراعية" -> listOf("القروض الزراعية")
+        "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
+        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
+        else -> emptyList()
+    }
+    val year = LocalDate.now().year
+    return loadAchievementRecords(context).filter { record ->
+        record.product in products && (record.status == "تم الصرف" || record.status == "محقق") &&
+            (try { LocalDate.parse(record.date).year == year } catch (_: Exception) { false })
+    }.sumOf { it.amount }
+}
+
 @Composable
 fun AchievementsScreen() {
     val context = LocalContext.current
