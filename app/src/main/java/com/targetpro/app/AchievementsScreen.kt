@@ -140,6 +140,7 @@ fun AchievementsScreen() {
                 val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone)
                 records.add(record)
                 saveAchievementRecords(context, records)
+                syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
                 showAdd = false
             }
@@ -156,6 +157,7 @@ fun AchievementsScreen() {
             if (index >= 0) {
                 records[index] = records[index].copy(status = "تم الصرف", date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
                 saveAchievementRecords(context, records)
+                syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
             }
             Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
             showDisbursementForm = false
@@ -182,6 +184,7 @@ fun AchievementsScreen() {
                     if (index >= 0) {
                         records[index] = records[index].copy(status = newStatus)
                         saveAchievementRecords(context, records)
+                        syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
                         Toast.makeText(context, if (newStatus == "تم الصرف") "تم الصرف وإضافة الإنجاز تلقائيًا" else "تم رفض الطلب", Toast.LENGTH_SHORT).show()
                     }
                     selectedRecord = null
