@@ -94,6 +94,7 @@ fun ProductManagementScreen() {
                     clean.length > 45 -> error = "الاسم يجب ألا يزيد عن 45 حرفًا."
                     clean in fixedProducts -> error = "هذا الاسم مستخدم ضمن المنتجات الأساسية."
                     customProducts.any { it.equals(clean, true) && it != editingName } -> error = "هذا المنتج موجود بالفعل."
+                    archivedProducts.any { it.equals(clean, true) } -> error = "هذا المنتج مؤرشف بالفعل. استعده من قائمة المنتجات المخفية بدلًا من إضافته مرة أخرى."
                     else -> {
                         pendingName = clean
                         confirmEditorSave = true
