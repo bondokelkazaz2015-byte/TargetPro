@@ -115,38 +115,61 @@ private fun writeXlsx(c: Context, uri: Uri) {
 
 private fun writePdf(c:Context,uri:Uri){
  val doc=PdfDocument()
- val rows=reportRows(c)
- val paint=Paint().apply{textSize=13f;isAntiAlias=true}
- var pageNumber=0
- var page:PdfDocument.Page?=null
- var y=0f
- fun startPage(){
-  pageNumber++
-  page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNumber).create())
-  y=48f
-  page!!.canvas.drawText("Target Pro - Annual Performance Report",32f,y,paint);y+=32
-  page!!.canvas.drawText("Date: ${LocalDate.now()}",32f,y,paint);y+=30
-  page!!.canvas.drawText("Product | Target | Achieved | Remaining | %",32f,y,paint);y+=26
+ try {
+  val rows=reportRows(c)
+  val details=achievementAttributionRows(c)
+  val paint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply{textSize=13f}
+  var pageNumber=0
+  var page:PdfDocument.Page?=null
+  var y=0f
+  fun finishPage(){page?.let{doc.finishPage(it)};page=null}
+  fun startPage(){
+   pageNumber++
+   page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNumber).create())
+   y=42f
+   val canvas=page!!.canvas
+   val heading=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=17f;typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)}
+   val small=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=11f}
+   canvas.drawText("Target Pro - Annual Performance Report",32f,y,heading);y+=24f
+   canvas.drawText("Date: ${LocalDate.now()}",32f,y,small);y+=22f
+  }
+  fun drawArabicParagraph(text:String,margin:Float=7f){
+   val layout=android.text.StaticLayout.Builder
+    .obtain(text,0,text.length,paint,531)
+    .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
+    .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
+    .setIncludePad(false)
+    .setLineSpacing(2f,1f)
+    .build()
+   if(page==null) startPage()
+   if(y+layout.height>792f){
+    finishPage()
+    startPage()
+   }
+   val canvas=page!!.canvas
+   canvas.save()
+   canvas.translate(32f,y)
+   layout.draw(canvas)
+   canvas.restore()
+   y+=layout.height+margin
+  }
+  startPage()
+  drawArabicParagraph("ملخص الأداء السنوي")
+  rows.forEach{row->
+   val line="المنتج: ${row[0]} — المستهدف السنوي: ${row[1]} — المحقق: ${row[2]} — المتبقي: ${row[3]} — نسبة الإنجاز: ${row[4]}٪"
+   drawArabicParagraph(line,5f)
+  }
+  drawArabicParagraph("تفاصيل الإنجازات حسب الموظف والفرع",12f)
+  details.forEach{row->
+   val line="الموظف: ${row[0]} — الفرع: ${row[1]} — المنتج: ${row[2]} — المحقق: ${row[3]} — التاريخ: ${row[4]}"
+   drawArabicParagraph(line,5f)
+  }
+  finishPage()
+  val output=c.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("تعذر فتح ملف PDF")
+  output.use{doc.writeTo(it)}
+ } finally {
+  doc.close()
  }
- fun finishPage(){page?.let{doc.finishPage(it)};page=null}
- startPage()
- rows.forEach{row->
-  if(y>790f){finishPage();startPage()}
-  val line="${row[0]} | ${row[1].take(9)} | ${row[2].take(9)} | ${row[3].take(9)} | ${row[4]}%"
-  page!!.canvas.drawText(line.take(95),32f,y,paint);y+=23
- }
- y+=18f
- if(y>760f){finishPage();startPage()}
- page!!.canvas.drawText("Employee and Branch Achievement Details",32f,y,paint);y+=26
- page!!.canvas.drawText("Employee | Branch | Product | Achieved | Date",32f,y,paint);y+=24
- achievementAttributionRows(c).forEach{row->
-  if(y>790f){finishPage();startPage();page!!.canvas.drawText("Employee and Branch Achievement Details (continued)",32f,y,paint);y+=26}
-  val line="${row[0]} | ${row[1]} | ${row[2]} | ${row[3]} | ${row[4]}"
-  page!!.canvas.drawText(line.take(100),32f,y,paint);y+=21
- }
- finishPage()
- c.contentResolver.openOutputStream(uri)?.use{doc.writeTo(it)}
- doc.close()
 }
 @Composable fun ReportsIncentivesScreen(){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
