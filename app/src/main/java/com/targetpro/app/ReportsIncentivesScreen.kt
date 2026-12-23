@@ -24,7 +24,7 @@ private val reportProducts=listOf("العملاء الجدد","القروض ال
 private val incentiveGroups=listOf("الودائع والشهادات","القروض المضمونة","القروض غير المضمونة","القروض الزراعية","القروض متناهية الصغر","بطاقات الائتمان")
 private fun reportRows(c:Context):List<List<String>>{
  val p=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
- val products=reportProducts+(p.getString("custom_products","").orEmpty().split("\n", "\\n").filter{it.isNotBlank()&&it !in reportProducts})
+ val products=(reportProducts+p.getString("custom_products","").orEmpty().split("\n", "\\n")+p.getString("archived_custom_products","").orEmpty().split("\n", "\\n")).filter{it.isNotBlank()}.distinct()
  return products.map{product->
   val key="product_$product:"
   val amount=parseLocalizedDouble(p.getString(key+"amount","").orEmpty())?:0.0
@@ -39,7 +39,7 @@ private fun reportRows(c:Context):List<List<String>>{
 }
 private fun periodReportRows(c:Context):List<List<String>>{
  val prefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
- val products=reportProducts+(prefs.getString("custom_products","").orEmpty().split("\n", "\\n").filter{it.isNotBlank()&&it !in reportProducts})
+ val products=(reportProducts+prefs.getString("custom_products","").orEmpty().split("\n", "\\n")+prefs.getString("archived_custom_products","").orEmpty().split("\n", "\\n")).filter{it.isNotBlank()}.distinct()
  val year=LocalDate.now().year
  val records=achievementAttributionRows(c).mapNotNull{row->
   try{val date=LocalDate.parse(row[4]);if(date.year==year)Triple(row[2],date.monthValue,row[3].toDoubleOrNull()?:0.0)else null}catch(_:Exception){null}
@@ -232,7 +232,7 @@ private fun writePdf(c:Context,uri:Uri){
  var employeeMenu by remember{mutableStateOf(false)};var branchMenu by remember{mutableStateOf(false)}
  val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
  val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
- val customIncentiveProducts=remember{c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE).getString("custom_products","").orEmpty().split("\n", "\\n").filter{it.isNotBlank()&&it !in reportProducts}}
+ val customIncentiveProducts=remember{val productPrefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE);(productPrefs.getString("custom_products","").orEmpty().split("\n", "\\n")+productPrefs.getString("archived_custom_products","").orEmpty().split("\n", "\\n")).filter{it.isNotBlank()&&it !in reportProducts}.distinct()}
  val availableIncentiveGroups=incentiveGroups+customIncentiveProducts
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};recordAudit(c,"تقرير","CSV","تصدير","الملف","", "TargetPro-Report.csv");Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
