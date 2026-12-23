@@ -51,8 +51,9 @@ private fun TargetProApp() {
     var lockEnabled by remember {
         mutableStateOf(securityContext.getSharedPreferences("target_pro_security", 0).getBoolean("lock_enabled", false))
     }
+    val appSettings = remember { securityContext.getSharedPreferences("target_pro_settings", android.content.Context.MODE_PRIVATE) }
     var tab by remember { mutableIntStateOf(0) }
-    var dark by remember { mutableStateOf(false) }
+    var dark by remember { mutableStateOf(appSettings.getBoolean("dark_mode", false)) }
     var showPlanner by remember { mutableStateOf(false) }
     var showProducts by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
@@ -70,7 +71,10 @@ private fun TargetProApp() {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column { Text("Target Pro", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                IconButton(onClick = { dark = !dark }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange) }
+                IconButton(onClick = {
+                    dark = !dark
+                    appSettings.edit().putBoolean("dark_mode", dark).apply()
+                }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange) }
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
