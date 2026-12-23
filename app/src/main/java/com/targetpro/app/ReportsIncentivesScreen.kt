@@ -63,6 +63,15 @@ private fun writePdf(c:Context,uri:Uri){
   val line="${row[0]} | ${row[1].take(9)} | ${row[2].take(9)} | ${row[3].take(9)} | ${row[4]}%"
   page!!.canvas.drawText(line.take(95),32f,y,paint);y+=23
  }
+ y+=18f
+ if(y>760f){finishPage();startPage()}
+ page!!.canvas.drawText("Employee and Branch Achievement Details",32f,y,paint);y+=26
+ page!!.canvas.drawText("Employee | Branch | Product | Achieved | Date",32f,y,paint);y+=24
+ achievementAttributionRows(c).forEach{row->
+  if(y>790f){finishPage();startPage();page!!.canvas.drawText("Employee and Branch Achievement Details (continued)",32f,y,paint);y+=26}
+  val line="${row[0]} | ${row[1]} | ${row[2]} | ${row[3]} | ${row[4]}"
+  page!!.canvas.drawText(line.take(100),32f,y,paint);y+=21
+ }
  finishPage()
  c.contentResolver.openOutputStream(uri)?.use{doc.writeTo(it)}
  doc.close()
