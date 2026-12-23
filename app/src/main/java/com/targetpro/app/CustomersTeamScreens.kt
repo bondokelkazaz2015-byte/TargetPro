@@ -214,6 +214,8 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
    isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
+   employees.size>1&&employee=="غير محدد"->error="اختر الموظف المسؤول عن العملية."
+   branches.size>1&&branch=="غير محدد"->error="اختر الفرع."
    else->confirm=true
   }
  }){Text("مراجعة وتأكيد البيانات")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
@@ -227,6 +229,8 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    Text("المحقق: ${englishNumber(confirmedAmount)} ${if(isCount)"عدد" else "جنيه"}")
    Text("الهاتف: $phone")
    Text("تاريخ العملية: $date")
+   Text("الموظف المسؤول: $employee")
+   Text("الفرع: $branch")
    if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("دورية القسط: $cycle");Text("مبلغ القسط: ${englishNumber(parseLocalizedDouble(installment)?:0.0)} جنيه")}
    Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
   }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
