@@ -62,7 +62,7 @@ private fun buildBackup(context: Context): String {
     return root.toString(2)
 }
 
-private fun restoreBackup(context: Context, raw: String): Int {
+private fun restoreBackupData(context: Context, raw: String): Int {
     val root = JSONObject(raw)
     require(root.optString("format") == "target-pro-backup") { "ملف النسخة الاحتياطية غير صالح." }
     require(root.optInt("version") == 1) { "إصدار النسخة الاحتياطية غير مدعوم." }
@@ -101,6 +101,31 @@ private fun restoreBackup(context: Context, raw: String): Int {
         check(editor.commit()) { "تعذر حفظ بيانات $name." }
     }
     return restoredKeys
+}
+
+private fun restoreBackup(context: Context, raw: String): Int {
+    val root = JSONObject(raw)
+    require(root.optString("format") == "target-pro-backup" && root.optInt("version") == 1) {
+        "ملف النسخة الاحتياطية غير صالح أو غير مدعوم."
+    }
+    // Keep a complete snapshot so a failed restore never leaves half-restored data.
+    val snapshot = buildBackup(context)
+    return try {
+        restoreBackupData(context, raw)
+    } catch (restoreError: Exception) {
+        try {
+            restoreBackupData(context, snapshot)
+        } catch (rollbackError: Exception) {
+            throw IllegalStateException(
+                "فشلت الاستعادة وتعذر إرجاع البيانات تلقائيًا. احتفظ بملف النسخة الأصلي ولا تغلق التطبيق.",
+                rollbackError
+            )
+        }
+        throw IllegalStateException(
+            "لم تكتمل الاستعادة. تم إرجاع بيانات الهاتف إلى حالتها السابقة.",
+            restoreError
+        )
+    }
 }
 
 @Composable
