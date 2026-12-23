@@ -354,6 +354,7 @@ fun InstallmentsScreen() {
                             paymentLog = current.paymentLog + "${LocalDate.now()}:سداد كلي ${money(current.remaining)};"
                         )
                         saveInstallments(context, entries)
+                        recordAudit(context,"قسط", "${current.customer} • ${current.dueDate}", "سداد كلي", "المبلغ المسدد", money(current.paid), money(current.amount))
                         recordCustomerInteraction(context,current.customer,current.phone,"سداد قسط كلي","${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ الاستحقاق ${current.dueDate} • المبلغ ${money(current.remaining)} جنيه")
                         Toast.makeText(context, "تم تسجيل السداد بالكامل", Toast.LENGTH_SHORT).show()
                     }
