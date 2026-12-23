@@ -114,9 +114,11 @@ private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) 
 fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
     val entries = loadInstallments(context).toMutableList()
     val months = cycleMonths(cycle)
-    val generated = (0 until count).map { index ->
+    // A one-time payment must always create exactly one entry, regardless of a stale or invalid count.
+    val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
+    val generated = (0 until effectiveCount).map { index ->
         val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(months * index)
-        InstallmentEntry(customer, phone, due, installmentAmount, index + 1, count, loanType = loanType)
+        InstallmentEntry(customer, phone, due, installmentAmount, index + 1, effectiveCount, loanType = loanType)
     }
     entries.addAll(generated)
     saveInstallments(context, entries)
