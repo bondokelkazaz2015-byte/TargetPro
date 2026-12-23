@@ -363,8 +363,10 @@ private fun AddAchievementDialog(
                 try {
                     context.contentResolver.query(uri, arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) {
-                            customer = cursor.getString(0).orEmpty()
-                            phone = normalizeDigits(cursor.getString(1).orEmpty())
+                            val nameIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME)
+                            val numberIndex = cursor.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                            if (nameIndex >= 0) customer = cursor.getString(nameIndex).orEmpty()
+                            if (numberIndex >= 0) phone = normalizeDigits(cursor.getString(numberIndex).orEmpty())
                             error = ""
                         }
                     }
@@ -458,7 +460,7 @@ private fun DisbursementScheduleDialog(
         onDismissRequest = onDismiss,
         title = { Text("بيانات الصرف وجدول الأقساط") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp)) {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).imePadding()) {
                 Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
                 Text("نوع القرض: ${record.product}")
                 Text("مبلغ القرض المصروف: ${englishNumber(record.amount)} جنيه")
