@@ -45,6 +45,7 @@ private fun TargetProApp() {
     var showProducts by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
+    var showAudit by remember { mutableStateOf(false) }
     MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFF78B7FF), secondary = Orange) else lightColorScheme(primary = Blue, secondary = Orange)) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -53,10 +54,14 @@ private fun TargetProApp() {
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الفريق", "الأقساط", "المزيد").forEachIndexed { i, label ->
-                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
+                NavigationBarItem(selected = tab == i, onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false }, icon = { Icon(listOf(Icons.Default.Home, Icons.Default.EmojiEvents, Icons.Default.People, Icons.Default.Groups, Icons.Default.Payments, Icons.Default.GridView)[i], null) }, label = { Text(label) })
             } }
         }) { padding ->
             when {
+                showAudit -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showAudit = false }) { Text("رجوع إلى المزيد") }
+                    AuditLogScreen()
+                }
                 showTasks -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }
                     TasksScreen()
@@ -91,6 +96,9 @@ private fun TargetProApp() {
                     }
                     Button(onClick = { showTasks = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
                         Text("المهام والمتابعة")
+                    }
+                    Button(onClick = { showAudit = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Text("سجل التغييرات والمراجعة")
                     }
                     Button(onClick = {
                         securityContext.getSharedPreferences("target_pro_security", 0).edit().putBoolean("lock_enabled", true).apply()
