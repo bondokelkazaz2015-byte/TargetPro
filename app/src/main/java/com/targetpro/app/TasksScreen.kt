@@ -98,5 +98,11 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
   OutlinedTextField(due,{due=it},label={Text("موعد المتابعة (مثال: 25/12/2026)")},singleLine=true)
   OutlinedTextField(note,{note=it},label={Text("ملاحظات")},minLines=2)
   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
- }},confirmButton={TextButton(onClick={if(title.isBlank())error="اكتب عنوان المهمة" else onSave(title.trim(),due.trim(),note.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=onClose){Text("إلغاء")}})
+ }},confirmButton={TextButton(onClick={
+  when {
+   title.isBlank() -> error="اكتب عنوان المهمة"
+   due.isNotBlank() && parseTaskDueDate(due)==null -> error="صيغة التاريخ غير صحيحة. استخدم يوم/شهر/سنة مثل 25/12/2026."
+   else -> onSave(title.trim(),due.trim(),note.trim())
+  }
+ }){Text("حفظ")}},dismissButton={TextButton(onClick=onClose){Text("إلغاء")}})
 }
