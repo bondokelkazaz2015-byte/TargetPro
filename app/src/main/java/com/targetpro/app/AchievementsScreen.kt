@@ -70,13 +70,16 @@ fun addAchievementFromCustomer(
     if (existingIndex >= 0) {
         val old = records[existingIndex]
         if (old.status == "محقق" || old.status == "تم الصرف") return false
-        if (old.status == "قيد الإجراء" && status == "محقق") {
-            records[existingIndex] = old.copy(status = "محقق")
-            saveAchievementRecords(context, records)
-            syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, "محقق")
-            return true
-        }
-        syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, old.status)
+        val updated = old.copy(
+            status = if (status == "محقق") "محقق" else old.status,
+            phone = phone.trim(),
+            installmentAmount = installmentAmount,
+            installmentCycle = cycle,
+            loanDurationMonths = durationMonths
+        )
+        records[existingIndex] = updated
+        saveAchievementRecords(context, records)
+        syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, updated.status)
         return true
     }
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
