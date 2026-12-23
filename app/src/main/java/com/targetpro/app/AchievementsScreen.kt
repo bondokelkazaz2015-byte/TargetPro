@@ -147,13 +147,14 @@ fun achievedByProductForStaff(context: Context, employee: String, branch: String
 
 fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String, employee: String, branch: String, quarter: Int? = null): Double {
     val products = when (group) {
+        "الودائع" -> listOf("الودائع والشهادات")
+        "المبيعات" -> listOf("القروض المضمنة", "القروض غير المضمنة", "القروض متناهية الصغر")
+        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
         "الودائع والشهادات" -> listOf("الودائع والشهادات")
         "القروض المضمونة" -> listOf("القروض المضمنة")
         "القروض غير المضمونة" -> listOf("القروض غير المضمنة")
-        "القروض الزراعية" -> listOf("القروض الزراعية")
         "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
-        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
-        else -> listOf(group)
+        else -> emptyList()
     }
     val year = LocalDate.now().year
     return loadAchievementRecords(context).filter { record ->
@@ -169,13 +170,14 @@ fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String
 
 fun pendingAmountForIncentiveGroupByAttribution(context: Context, group: String, employee: String, branch: String, quarter: Int? = null): Double {
     val products = when (group) {
+        "الودائع" -> listOf("الودائع والشهادات")
+        "المبيعات" -> listOf("القروض المضمنة", "القروض غير المضمنة", "القروض متناهية الصغر")
+        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
         "الودائع والشهادات" -> listOf("الودائع والشهادات")
         "القروض المضمونة" -> listOf("القروض المضمنة")
         "القروض غير المضمونة" -> listOf("القروض غير المضمنة")
-        "القروض الزراعية" -> listOf("القروض الزراعية")
         "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
-        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
-        else -> listOf(group)
+        else -> emptyList()
     }
     val year = LocalDate.now().year
     return loadAchievementRecords(context).filter { record ->
