@@ -91,7 +91,7 @@ private fun TargetProApp() {
             medium = RoundedCornerShape(20.dp),
             large = RoundedCornerShape(26.dp)
         )
-    )
+    ) {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column { Text("Target Pro", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
