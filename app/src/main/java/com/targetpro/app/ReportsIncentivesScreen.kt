@@ -73,7 +73,7 @@ private fun writePdf(c:Context,uri:Uri){
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
  val actualAmount=achievedAmountForIncentiveGroup(c,group)
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
- val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroup(c,g) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / if(g=="بطاقات الائتمان")1.0 else 1_000_000.0) }
+ val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroup(c,g) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
