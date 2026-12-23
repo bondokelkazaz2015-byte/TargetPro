@@ -67,7 +67,8 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة الفريق والفروع",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("سجل الموظفين والفروع وقارن المستهدف بالمحقق.")
-  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة موظف")}\n  OutlinedTextField(searchStaff,{searchStaff=it},label={Text("بحث بالاسم أو الوظيفة")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة موظف")}
+  OutlinedTextField(searchStaff,{searchStaff=it},label={Text("بحث بالاسم أو الوظيفة")},modifier=Modifier.fillMaxWidth(),singleLine=true)
   Box{OutlinedButton(onClick={menu=true}){Text("الفرع: $branch")};DropdownMenu(menu,{menu=false}){branches.forEach{b->DropdownMenuItem(text={Text(b)},onClick={branch=b;menu=false})}}}
   Text("الموظفون: ${data.size}  •  الفروع: ${(branches.size-1)}",Modifier.padding(vertical=8.dp))
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){s->
@@ -76,12 +77,14 @@ private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_p
     Text(s.name,fontWeight=FontWeight.Bold);Text("الفرع: ${s.branch} • ${s.title}")
     if(open){val t=s.target.toDoubleOrNull()?:0.0;val a=s.done.toDoubleOrNull()?:0.0
      Text("المستهدف: ${englishNumber(t)} جنيه");Text("المحقق: ${englishNumber(a)} جنيه");Text("نسبة الإنجاز: ${if(t>0)String.format(java.util.Locale.US,"%.1f",a*100/t) else "0.0"}%")
-     TextButton(onClick={editingStaff=s}){Text("تعديل البيانات")}\n     TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
+     TextButton(onClick={editingStaff=s}){Text("تعديل البيانات")}
+     TextButton(onClick={pendingDeleteStaff=s}){Text("حذف الموظف")}
     }
    }}
   }}
  }
- if(add) StaffDialog(null,{add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}\n editingStaff?.let{staff->StaffDialog(staff,{editingStaff=null}){n,b,t,tar,done->val i=data.indexOfFirst{it.id==staff.id};if(i>=0){data[i]=staff.copy(name=n,branch=b,title=t,target=tar,done=done);writeStaff(c,data)};editingStaff=null;Toast.makeText(c,"تم تحديث بيانات الموظف",Toast.LENGTH_SHORT).show()}}
+ if(add) StaffDialog(null,{add=false}){n,b,t,tar,done->data.add(Staff(UUID.randomUUID().toString(),n,b,t,tar,done));writeStaff(c,data);add=false;Toast.makeText(c,"تم حفظ الموظف",Toast.LENGTH_SHORT).show()}
+ editingStaff?.let{staff->StaffDialog(staff,{editingStaff=null}){n,b,t,tar,done->val i=data.indexOfFirst{it.id==staff.id};if(i>=0){data[i]=staff.copy(name=n,branch=b,title=t,target=tar,done=done);writeStaff(c,data)};editingStaff=null;Toast.makeText(c,"تم تحديث بيانات الموظف",Toast.LENGTH_SHORT).show()}}
  pendingDeleteStaff?.let { staff -> AlertDialog(onDismissRequest={pendingDeleteStaff=null},title={Text("تأكيد حذف الموظف")},text={Text("هل تؤكد حذف ${staff.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==staff.id};writeStaff(c,data);pendingDeleteStaff=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteStaff=null}){Text("إلغاء")}}) }
 }
 @Composable private fun StaffDialog(initial:Staff?,close:()->Unit,save:(String,String,String,String,String)->Unit){
