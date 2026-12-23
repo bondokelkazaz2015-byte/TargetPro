@@ -21,11 +21,15 @@ private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pr
  
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
  val leads=readLeads(c).toMutableList()
- val digits=normalizeDigits(phone).filter{it.isDigit()}
- val index=leads.indexOfFirst{lead->
-  val savedDigits=normalizeDigits(lead.phone).filter{it.isDigit()}
-  if(digits.isNotBlank()) savedDigits==digits else lead.name.equals(name.trim(),ignoreCase=true)
+ fun canonicalPhone(value:String):String{
+  var d=normalizeDigits(value).filter{it.isDigit()}
+  if(d.startsWith("0020"))d=d.drop(4) else if(d.startsWith("20"))d=d.drop(2)
+  if(d.startsWith("0"))d=d.drop(1)
+  return d
  }
+ val digits=canonicalPhone(phone)
+ val phoneMatch=if(digits.isBlank())-1 else leads.indexOfFirst{canonicalPhone(it.phone)==digits}
+ val index=if(phoneMatch>=0)phoneMatch else leads.indexOfFirst{it.name.equals(name.trim(),ignoreCase=true)}
  val requestedStage=when(status){
   "تم الصرف","محقق"->"عميل حالي"
   "مرفوض"->"معتذر"
