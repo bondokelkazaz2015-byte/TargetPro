@@ -322,6 +322,7 @@ fun InstallmentsScreen() {
                             paymentLog = current.paymentLog + "${LocalDate.now()}:سداد كلي ${money(current.remaining)};"
                         )
                         saveInstallments(context, entries)
+                        recordCustomerInteraction(context,current.customer,current.phone,"سداد قسط كلي","${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ الاستحقاق ${current.dueDate} • المبلغ ${money(current.remaining)} جنيه")
                         Toast.makeText(context, "تم تسجيل السداد بالكامل", Toast.LENGTH_SHORT).show()
                     }
                     fullPaymentIndex = -1
@@ -341,6 +342,7 @@ fun InstallmentsScreen() {
                     paymentLog = current.paymentLog + "${LocalDate.now()}:${money(amount)};")
                 entries[currentIndex] = updated
                 saveInstallments(context, entries)
+                recordCustomerInteraction(context,current.customer,current.phone,"سداد قسط جزئي","${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ الاستحقاق ${current.dueDate} • المبلغ المدفوع ${money(amount)} جنيه • المتبقي ${money(updated.remaining)} جنيه")
                 Toast.makeText(context, if (updated.isPaid) "تم استكمال سداد القسط" else "تم تسجيل السداد الجزئي", Toast.LENGTH_SHORT).show()
             }
             partialIndex = -1
