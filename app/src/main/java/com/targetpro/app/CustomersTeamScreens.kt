@@ -82,12 +82,12 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  recordCustomerInteraction(c,name,phone,"تحديث حالة العميل","$product • $status")
 }
 
-@Composable fun CustomersScreen(){
+@Composable fun CustomersScreen(modifier: Modifier = Modifier){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
  var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
  val shown=data.filter{(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
- Column(Modifier.fillMaxSize().padding(16.dp)){
+ Column(modifier.fillMaxSize().padding(horizontal=16.dp).padding(top=24.dp,bottom=12.dp)){
   Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("متابعة العميل من أول فرصة وحتى تحويله إلى عميل حالي.")
   Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
