@@ -257,7 +257,6 @@ private fun writePdf(c:Context,uri:Uri){
   Box{OutlinedButton(onClick={employeeMenu=true},Modifier.fillMaxWidth()){Text("الموظف: $selectedEmployee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employeeOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedEmployee=option;employeeMenu=false})}}}
   Box{OutlinedButton(onClick={branchMenu=true},Modifier.fillMaxWidth()){Text("الفرع: $selectedBranch")};DropdownMenu(branchMenu,{branchMenu=false}){branchOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedBranch=option;branchMenu=false})}}}
   Box{OutlinedButton(onClick={periodMenu=true},Modifier.fillMaxWidth()){Text("الفترة: $periodLabel ▾")};DropdownMenu(periodMenu,{periodMenu=false}){listOf(1,2,3,4,0).forEach{period->DropdownMenuItem(text={Text(if(period==0)"إجمالي السنة" else "الربع $period")},onClick={selectedPeriod=period;periodMenu=false})}}}
-  Box{OutlinedButton(onClick={periodMenu=true},Modifier.fillMaxWidth()){Text("الفترة: $periodLabel ▾")};DropdownMenu(periodMenu,{periodMenu=false}){listOf(1,2,3,4,0).forEach{period->DropdownMenuItem(text={Text(if(period==0)"إجمالي السنة" else "الربع $period")},onClick={selectedPeriod=period;periodMenu=false})}}}
   Text("الحافز المعروض أدناه للفترة المحددة، وفق الموظف والفرع المختارين أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("قيمة الحافز بالجنيه مقابل قيمة المحقق بالجنيه",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
@@ -276,14 +275,23 @@ private fun writePdf(c:Context,uri:Uri){
   Card(Modifier.fillMaxWidth().padding(top=12.dp)){Column(Modifier.padding(14.dp)){
    Text("الحافز المحسوب من المحققات المسجلة فعليًا",fontWeight=FontWeight.Bold)
    Text("محقق فئة $group: ${englishNumber(actualAmount)}")
-   Text("النطاق: $selectedEmployee • $selectedBranch",style=MaterialTheme.typography.bodySmall)
+   Text("النطاق: $selectedEmployee • $selectedBranch • $periodLabel",style=MaterialTheme.typography.bodySmall)
    Text("الحافز التقديري لهذه الفئة: ${englishNumber(actualIncentive)} جنيه",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
-   Text("يُحتسب فقط ما حالته «تم الصرف» أو «محقق» خلال السنة الحالية، وبقيمة الحافز المحفوظة لكل مليون جنيه محقق.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text("يُحتسب فقط ما حالته «تم الصرف» أو «محقق» خلال الفترة المحددة.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }}
   Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
-   Text("إجمالي الحوافز التقديرية لكل الفئات خلال السنة",fontWeight=FontWeight.Bold)
+   Text("الحافز المتوقع من العمليات قيد الإجراء",fontWeight=FontWeight.Bold)
+   Text("قيمة العمليات قيد الإجراء: ${englishNumber(pendingAmount)} ${if(group=="بطاقات الائتمان")"بطاقة" else "جنيه"}")
+   Text("الحافز المتوقع: ${englishNumber(pendingIncentive)} جنيه — منفصل عن الحافز الفعلي.",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.tertiary,fontWeight=FontWeight.Bold)
+  }}
+  Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
+   Text("إجمالي الحوافز الفعلية لكل الفئات — $periodLabel",fontWeight=FontWeight.Bold)
    Text("النطاق: $selectedEmployee • $selectedBranch",style=MaterialTheme.typography.bodySmall)
    Text("${englishNumber(totalActualIncentive)} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+  }}
+  Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
+   Text("إجمالي الحوافز المتوقعة من العمليات قيد الإجراء — $periodLabel",fontWeight=FontWeight.Bold)
+   Text("${englishNumber(totalPendingIncentive)} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.tertiary,fontWeight=FontWeight.Bold)
   }}
   Text("المحاكي تقديري، ويعتمد على قيمة الحافز لكل مليون التي تدخلها يدويًا؛ لا يمثل لائحة حوافز رسمية.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
  }
