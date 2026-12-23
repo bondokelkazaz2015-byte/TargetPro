@@ -41,8 +41,8 @@ private fun periodReportRows(c:Context):List<List<String>>{
  val prefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
  val products=reportProducts+(prefs.getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()&&it !in reportProducts})
  val year=LocalDate.now().year
- val records=loadAchievementRecords(c).filter{it.status=="تم الصرف"||it.status=="محقق"}.mapNotNull{record->
-  try{val date=LocalDate.parse(record.date);if(date.year==year)Triple(record.product,date.monthValue,record.amount)else null}catch(_:Exception){null}
+ val records=achievementAttributionRows(c).mapNotNull{row->
+  try{val date=LocalDate.parse(row[4]);if(date.year==year)Triple(row[2],date.monthValue,row[3].toDoubleOrNull()?:0.0)else null}catch(_:Exception){null}
  }
  val output=mutableListOf<List<String>>()
  products.forEach{product->
