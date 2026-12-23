@@ -18,6 +18,32 @@ private data class Lead(val id:String,val name:String,val phone:String,val produ
 private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد الاستكمال","طلب مقدم","عميل حالي","معتذر")
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
+ 
+fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
+ val leads=readLeads(c).toMutableList()
+ val digits=normalizeDigits(phone).filter{it.isDigit()}
+ val index=leads.indexOfFirst{lead->
+  val savedDigits=normalizeDigits(lead.phone).filter{it.isDigit()}
+  if(digits.isNotBlank()) savedDigits==digits else lead.name.equals(name.trim(),ignoreCase=true)
+ }
+ val requestedStage=when(status){
+  "تم الصرف","محقق"->"عميل حالي"
+  "مرفوض"->"معتذر"
+  else->"طلب مقدم"
+ }
+ if(index>=0){
+  val old=leads[index]
+  val nextStage=when{
+   old.stage=="عميل حالي"->"عميل حالي"
+   requestedStage=="طلب مقدم" && old.stage in listOf("مستندات قيد الاستكمال","طلب مقدم")->old.stage
+   else->requestedStage
+  }
+  leads[index]=old.copy(name=name.trim().ifBlank{old.name},phone=phone.ifBlank{old.phone},product=product,stage=nextStage)
+ }else{
+  leads.add(Lead(UUID.randomUUID().toString(),name.trim(),phone.trim(),product,requestedStage,"تمت الإضافة تلقائيًا من شاشة الإنجازات"))
+ }
+ writeLeads(c,leads)
+}
 
 @Composable fun CustomersScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
