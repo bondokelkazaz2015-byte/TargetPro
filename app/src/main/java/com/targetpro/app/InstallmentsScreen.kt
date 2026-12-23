@@ -375,6 +375,7 @@ fun InstallmentsScreen() {
                     paymentLog = current.paymentLog + "${LocalDate.now()}:${money(amount)};")
                 entries[currentIndex] = updated
                 saveInstallments(context, entries)
+                recordAudit(context,"قسط","${current.customer} • ${current.dueDate}","سداد جزئي","المبلغ المدفوع / المتبقي",money(current.paid),money(updated.paid)+" / "+money(updated.remaining))
                 recordCustomerInteraction(context,current.customer,current.phone,"سداد قسط جزئي","${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ الاستحقاق ${current.dueDate} • المبلغ المدفوع ${money(amount)} جنيه • المتبقي ${money(updated.remaining)} جنيه")
                 Toast.makeText(context, if (updated.isPaid) "تم استكمال سداد القسط" else "تم تسجيل السداد الجزئي", Toast.LENGTH_SHORT).show()
             }
@@ -390,6 +391,7 @@ fun InstallmentsScreen() {
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
+            recordAudit(context,"جدول أقساط",customer,"إضافة","نوع القرض / المبلغ / الدورية / عدد الأقساط","",loanType+" / "+money(amount)+" / "+cycle+" / "+count)
             recordCustomerInteraction(context,customer,phone,"إضافة جدول أقساط يدوي","$loanType • مبلغ القسط: ${money(amount)} جنيه • الدورية: $cycle • أول استحقاق: $firstDate • عدد الأقساط: $count")
             Toast.makeText(context, "تم إنشاء جدول من ${generated.size} قسط", Toast.LENGTH_LONG).show()
             showAdd = false
