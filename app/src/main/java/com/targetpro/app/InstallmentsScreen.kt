@@ -122,12 +122,12 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
     saveInstallments(context, entries)
 }
 
-private fun installmentReminderId(item: InstallmentEntry): String =
-    "${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
+private fun installmentReminderId(index: Int, item: InstallmentEntry): String =
+    "$index|${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
 
 private fun syncInstallmentReminders(context: Context, entries: List<InstallmentEntry>) {
-    entries.forEach { item ->
-        val id = installmentReminderId(item)
+    entries.forEachIndexed { index, item ->
+        val id = installmentReminderId(index, item)
         if (item.isPaid) cancelInstallmentReminder(context, id)
         else scheduleInstallmentReminder(context, id, item.customer, item.dueDate, item.remaining)
     }
