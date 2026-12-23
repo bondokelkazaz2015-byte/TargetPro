@@ -10,6 +10,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 
 @Composable
 fun SecurityGate(content: @Composable () -> Unit) {
@@ -35,6 +38,30 @@ fun SecurityGate(content: @Composable () -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf("") }
 
+    // Re-lock whenever the app leaves the foreground. A fresh authentication
+    // attempt is requested when the activity returns to the foreground.
+    DisposableEffect(activity, enabled) {
+        val lifecycle = activity?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    if (enabled) {
+                        unlocked = false
+                        error = ""
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (enabled) {
+                        retry++
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+
     LaunchedEffect(enabled, retry) {
         if (enabled && !unlocked && activity != null) {
             val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
@@ -47,9 +74,11 @@ fun SecurityGate(content: @Composable () -> Unit) {
                         unlocked = true
                         error = ""
                     }
+
                     override fun onAuthenticationError(code: Int, message: CharSequence) {
                         error = message.toString()
                     }
+
                     override fun onAuthenticationFailed() {
                         error = "لم يتم التعرف على البصمة أو الوجه. حاول مرة أخرى."
                     }
@@ -73,9 +102,21 @@ fun SecurityGate(content: @Composable () -> Unit) {
             verticalArrangement = Arrangement.Center
         ) {
             Text("التطبيق محمي", style = MaterialTheme.typography.headlineSmall)
-            Text("افتح القفل بالبصمة أو الوجه أو رمز قفل الهاتف.", modifier = Modifier.padding(top = 8.dp))
-            if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-            Button(onClick = { error = ""; retry++ }, modifier = Modifier.padding(top = 16.dp)) {
+            Text(
+                "افتح القفل بالبصمة أو الوجه أو رمز قفل الهاتف.",
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            if (error.isNotBlank()) {
+                Text(
+                    error,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+            Button(
+                onClick = { error = ""; retry++ },
+                modifier = Modifier.padding(top = 16.dp)
+            ) {
                 Text("إعادة المحاولة")
             }
         }
