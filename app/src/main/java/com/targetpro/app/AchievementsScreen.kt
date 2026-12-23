@@ -113,9 +113,11 @@ fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = 
 
 
 fun achievedByProductForStaff(context: Context, employee: String, branch: String): Map<String, Double> {
+    val currentYear = LocalDate.now().year
     return loadAchievementRecords(context).filter { record ->
         record.employee == employee && record.branch == branch &&
-            (record.status == "تم الصرف" || record.status == "محقق")
+            (record.status == "تم الصرف" || record.status == "محقق") &&
+            (try { LocalDate.parse(record.date).year == currentYear } catch (_: Exception) { false })
     }.groupBy { it.product }.mapValues { (_, records) -> records.sumOf { it.amount } }
 }
 
