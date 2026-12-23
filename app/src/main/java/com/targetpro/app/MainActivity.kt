@@ -63,6 +63,7 @@ private fun TargetProApp() {
     var showExitConfirmation by remember { mutableStateOf(false) }
     BackHandler {
         when {
+            showExitConfirmation -> showExitConfirmation = false
             showAudit -> showAudit = false
             showTasks -> showTasks = false
             showReports -> showReports = false
