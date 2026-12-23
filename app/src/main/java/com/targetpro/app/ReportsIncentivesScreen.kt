@@ -72,12 +72,14 @@ private fun writePdf(c:Context,uri:Uri){
  var employeeMenu by remember{mutableStateOf(false)};var branchMenu by remember{mutableStateOf(false)}
  val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
  val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
+ val customIncentiveProducts=remember{c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE).getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()&&it !in reportProducts}}
+ val availableIncentiveGroups=incentiveGroups+customIncentiveProducts
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
  val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch)
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
- val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
+ val totalActualIncentive=availableIncentiveGroups.sumOf { g -> achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -92,7 +94,7 @@ private fun writePdf(c:Context,uri:Uri){
   Text("الحافز المعروض أدناه سيُحسب وفق الإنجازات المسجلة باسم الموظف والفرع المحددين، أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("إعداد قيمة الحافز مقابل المحقق",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){incentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
+  Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){availableIncentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
   OutlinedTextField(rate,{rate=normalizeDigits(it)},label={Text(if(group=="بطاقات الائتمان")"قيمة الحافز بالجنيه لكل بطاقة" else "قيمة الحافز بالجنيه لكل 1,000,000 جنيه محقق")},modifier=Modifier.fillMaxWidth())
   Text("مثال: 5,000 جنيه لكل مليون ودائع، و6,000 جنيه لكل مليون قروض.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   Button(onClick={val r=parseLocalizedDouble(rate);if(r==null||r<0)Toast.makeText(c,"أدخل قيمة حافز صحيحة",Toast.LENGTH_SHORT).show()else{prefs.edit().putString("rewardPerMillion_$group",r.toString()).apply();Toast.makeText(c,"تم حفظ قيمة حافز $group",Toast.LENGTH_SHORT).show()}},Modifier.fillMaxWidth()){Text("حفظ قيمة الحافز")}
