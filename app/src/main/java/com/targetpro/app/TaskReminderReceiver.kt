@@ -28,7 +28,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val title = intent.getStringExtra("task_title").orEmpty().ifBlank { "مهمة متابعة" }
         val due = intent.getStringExtra("task_due").orEmpty()
         val isInstallment = intent.getStringExtra("reminder_type") == "installment"
-        val contentTitle = if (isInstallment) "قسط مستحق: $title" else "موعد متابعة: $title"
+        val installmentOverdue = isInstallment && try { java.time.LocalDate.parse(due).isBefore(java.time.LocalDate.now()) } catch (_: Exception) { false }
+        val contentTitle = if (installmentOverdue) "قسط متأخر: $title" else if (isInstallment) "قسط مستحق: $title" else "موعد متابعة: $title"
         val contentText = if (isInstallment) {
             val remaining = intent.getDoubleExtra("installment_remaining", 0.0)
             "قسط مستحق بتاريخ $due • المتبقي: ${String.format(java.util.Locale.US, "%.2f", remaining)} جنيه"
@@ -44,5 +45,13 @@ class TaskReminderReceiver : BroadcastReceiver() {
             .setAutoCancel(true)
             .build()
         manager.notify(intent.getIntExtra("task_id", title.hashCode()), notification)
+        if (isInstallment) {
+            val id = intent.getStringExtra("reminder_id").orEmpty()
+            val remaining = intent.getDoubleExtra("installment_remaining", 0.0)
+            val dueDate = try { java.time.LocalDate.parse(due) } catch (_: Exception) { null }
+            if (id.isNotBlank() && dueDate != null && remaining > 0.004) {
+                scheduleInstallmentReminder(context, id, title, dueDate, remaining)
+            }
+        }
     }
 }
