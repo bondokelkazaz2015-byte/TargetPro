@@ -1,0 +1,42 @@
+package com.targetpro.app
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+
+class TaskReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channelId = "target_pro_task_reminders"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "تنبيهات المهام", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "تذكير بمواعيد متابعة المهام"
+                }
+            )
+        }
+        val title = intent.getStringExtra("task_title").orEmpty().ifBlank { "مهمة متابعة" }
+        val due = intent.getStringExtra("task_due").orEmpty()
+        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(context, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(context)
+        }.setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("موعد متابعة: $title")
+            .setContentText(if (due.isBlank()) "لديك مهمة مستحقة اليوم." else "موعد المهمة اليوم: $due")
+            .setAutoCancel(true)
+            .build()
+        manager.notify(intent.getIntExtra("task_id", title.hashCode()), notification)
+    }
+}
