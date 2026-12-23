@@ -37,11 +37,55 @@ private fun reportRows(c:Context):List<List<String>>{
   listOf(product,target.toString(),achieved.toString(),(target-achieved).coerceAtLeast(0.0).toString(),if(target>0)String.format(java.util.Locale.US,"%.1f",achieved*100/target) else "0")
  }
 }
+private fun periodReportRows(c:Context):List<List<String>>{
+ val prefs=c.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)
+ val products=reportProducts+(prefs.getString("custom_products","").orEmpty().split("\\n").filter{it.isNotBlank()&&it !in reportProducts})
+ val year=LocalDate.now().year
+ val records=loadAchievementRecords(c).filter{it.status=="تم الصرف"||it.status=="محقق"}.mapNotNull{record->
+  try{val date=LocalDate.parse(record.date);if(date.year==year)Triple(record.product,date.monthValue,record.amount)else null}catch(_:Exception){null}
+ }
+ val output=mutableListOf<List<String>>()
+ products.forEach{product->
+  val key="product_$product:"
+  val amount=parseLocalizedDouble(prefs.getString(key+"amount","").orEmpty())?:0.0
+  val mode=prefs.getString(key+"mode","الربع الأول").orEmpty()
+  val basePercent=parseLocalizedDouble(prefs.getString(key+"basePercent","").orEmpty())?:0.0
+  val percentages=(1..4).map{parseLocalizedDouble(prefs.getString(key+"q$it","25").orEmpty())?:25.0}
+  val annual=if(mode=="الشهر الأول"&&basePercent>0)amount*100.0/basePercent else if(percentages[0]>0)amount*100.0/percentages[0] else 0.0
+  val countBased=product=="العملاء الجدد"||product=="بطاقات الائتمان"
+  val annualValue=if(countBased)kotlin.math.round(annual)else annual
+  val rawQuarters=percentages.map{annualValue*it/100.0}
+  val quarters=if(countBased)listOf(kotlin.math.round(rawQuarters[0]),kotlin.math.round(rawQuarters[1]),kotlin.math.round(rawQuarters[2]),annualValue-kotlin.math.round(rawQuarters[0])-kotlin.math.round(rawQuarters[1])-kotlin.math.round(rawQuarters[2]))else rawQuarters
+  val stored=(1..12).map{prefs.getString(key+"m$it","").orEmpty()}
+  val monthTargets=if(stored.all{it.isNotBlank()})stored.map{parseLocalizedDouble(it)?:0.0}else{
+   buildList{
+    val first=if(mode=="الشهر الأول"){
+     if(countBased){val n=quarters[0].toInt();val base=amount.toInt();val left=(n-base).coerceAtLeast(0);listOf(base,left/2,left-left/2).map{it.toDouble()}}
+     else listOf(amount,(quarters[0]-amount)/2.0,(quarters[0]-amount)/2.0)
+    }else if(countBased){val n=quarters[0].toInt();listOf(n/3,n/3,n-(n/3)*2).map{it.toDouble()}}else List(3){quarters[0]/3.0}
+    addAll(first)
+    for(q in 1..3){val v=quarters[q];if(countBased){val n=v.toInt();addAll(listOf(n/3,n/3,n-(n/3)*2).map{it.toDouble()})}else addAll(List(3){v/3.0})}
+   }
+  }
+  for(q in 0..3){
+   val target=monthTargets.drop(q*3).take(3).sum()
+   val actual=records.filter{it.first==product&&it.second in (q*3+1)..(q*3+3)}.sumOf{it.third}
+   output.add(listOf(product,"الربع ${q+1}",target.toString(),actual.toString(),(target-actual).coerceAtLeast(0.0).toString()))
+  }
+  for(month in 1..12){
+   val target=monthTargets[month-1]
+   val actual=records.filter{it.first==product&&it.second==month}.sumOf{it.third}
+   output.add(listOf(product,"الشهر $month",target.toString(),actual.toString(),(target-actual).coerceAtLeast(0.0).toString()))
+  }
+ }
+ return output
+}
 private fun csvText(c:Context):String{
  val rows=reportRows(c)
  val summary=listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows
+ val periods=listOf(listOf("المنتج","الفترة","المستهدف","المحقق","المتبقي"))+periodReportRows(c)
  val attribution=listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية"))+achievementAttributionRows(c)
- return (summary+listOf(emptyList())+listOf(listOf("تفصيل الإنجازات حسب الموظف والفرع"))+attribution).joinToString("\n"){row->row.joinToString(","){v->"\"" + v.replace("\"","\"\"") + "\""}}
+ return (summary+listOf(emptyList())+periods+listOf(emptyList())+listOf(listOf("تفصيل الإنجازات حسب الموظف والفرع"))+attribution).joinToString("\n"){row->row.joinToString(","){v->"\"" + v.replace("\"","\"\"") + "\""}}
 }
 private fun xmlEscape(value: String): String = value
  .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -78,6 +122,7 @@ private fun worksheetXml(rows: List<List<String>>): String {
 private fun writeXlsx(c: Context, uri: Uri) {
  val summary = listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز")) + reportRows(c)
  val details = listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية")) + achievementAttributionRows(c)
+ val periods = listOf(listOf("المنتج","الفترة","المستهدف","المحقق","المتبقي")) + periodReportRows(c)
  val entries = linkedMapOf(
   "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -86,6 +131,7 @@ private fun writeXlsx(c: Context, uri: Uri) {
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
 <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 <Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
 </Types>""",
   "_rels/.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
@@ -93,14 +139,16 @@ private fun writeXlsx(c: Context, uri: Uri) {
 </Relationships>""",
   "xl/workbook.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="ملخص الأداء" sheetId="1" r:id="rId1"/><sheet name="تفصيل الموظفين والفروع" sheetId="2" r:id="rId2"/></sheets></workbook>""",
+<sheets><sheet name="ملخص الأداء" sheetId="1" r:id="rId1"/><sheet name="تفصيل الموظفين والفروع" sheetId="2" r:id="rId2"/><sheet name="الأرباع والشهور" sheetId="3" r:id="rId3"/></sheets></workbook>""",
   "xl/_rels/workbook.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
 </Relationships>""",
   "xl/worksheets/sheet1.xml" to worksheetXml(summary),
-  "xl/worksheets/sheet2.xml" to worksheetXml(details)
+  "xl/worksheets/sheet2.xml" to worksheetXml(details),
+  "xl/worksheets/sheet3.xml" to worksheetXml(periods)
  )
  c.contentResolver.openOutputStream(uri)?.use { output ->
   ZipOutputStream(output).use { zip ->
@@ -118,6 +166,7 @@ private fun writePdf(c:Context,uri:Uri){
  try {
   val rows=reportRows(c)
   val details=achievementAttributionRows(c)
+  val periods=periodReportRows(c)
   val paint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply{textSize=13f}
   var pageNumber=0
   var page:PdfDocument.Page?=null
@@ -159,6 +208,8 @@ private fun writePdf(c:Context,uri:Uri){
    val line="المنتج: ${row[0]} — المستهدف السنوي: ${row[1]} — المحقق: ${row[2]} — المتبقي: ${row[3]} — نسبة الإنجاز: ${row[4]}٪"
    drawArabicParagraph(line,5f)
   }
+  drawArabicParagraph("تفصيل المستهدف والمحقق حسب الأرباع والشهور",12f)
+  periods.forEach{row->drawArabicParagraph("المنتج: ${row[0]} — الفترة: ${row[1]} — المستهدف: ${row[2]} — المحقق: ${row[3]} — المتبقي: ${row[4]}",5f)}
   drawArabicParagraph("تفاصيل الإنجازات حسب الموظف والفرع",12f)
   details.forEach{row->
    val line="الموظف: ${row[0]} — الفرع: ${row[1]} — المنتج: ${row[2]} — المحقق: ${row[3]} — التاريخ: ${row[4]}"
