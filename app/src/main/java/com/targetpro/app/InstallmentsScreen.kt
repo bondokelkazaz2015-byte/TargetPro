@@ -134,7 +134,8 @@ private fun syncInstallmentReminders(context: Context, entries: List<Installment
 }
 
 fun rescheduleOpenInstallmentReminders(context: Context) {
-    syncInstallmentReminders(context, loadInstallments(context).filter { !it.isPaid })
+    // Keep the original list indices so PendingIntent IDs remain identical after reboot.
+    syncInstallmentReminders(context, loadInstallments(context))
 }
 
 private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
