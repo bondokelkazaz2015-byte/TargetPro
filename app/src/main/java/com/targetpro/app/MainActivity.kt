@@ -76,15 +76,22 @@ private fun TargetProApp() {
             else -> showExitConfirmation = true
         }
     }
-    MaterialTheme(colorScheme = if (dark) darkColorScheme(
-        primary = Color(0xFF83B9FF), secondary = Color(0xFF55D6C8),
-        tertiary = Color(0xFFFFA94D), surface = Color(0xFF172334), surfaceVariant = Color(0xFF26384D),
-        background = Color(0xFF101A29)
-    ) else lightColorScheme(
-        primary = Blue, secondary = Teal, tertiary = Color(0xFFFF8A34),
-        surface = Color(0xFFFFFFFF), background = Color(0xFFF1F6FF),
-        surfaceVariant = Color(0xFFE2EDFF)
-    )) {
+    MaterialTheme(
+        colorScheme = if (dark) darkColorScheme(
+            primary = Color(0xFF83B9FF), secondary = Color(0xFF55D6C8),
+            tertiary = Color(0xFFFFA94D), surface = Color(0xFF172334), surfaceVariant = Color(0xFF26384D),
+            background = Color(0xFF101A29)
+        ) else lightColorScheme(
+            primary = Blue, secondary = Teal, tertiary = Color(0xFFFF8A34),
+            surface = Color(0xFFFFFFFF), background = Color(0xFFF1F6FF),
+            surfaceVariant = Color(0xFFE2EDFF)
+        ),
+        shapes = Shapes(
+            small = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(26.dp)
+        )
+    )
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column { Text("Target Pro", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
