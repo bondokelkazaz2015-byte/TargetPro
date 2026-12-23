@@ -119,6 +119,15 @@ fun achievedAmountForProduct(context: Context, product: String, quarter: Int? = 
 }
 
 
+fun achievementAttributionRows(context: Context): List<List<String>> {
+    val year = LocalDate.now().year
+    return loadAchievementRecords(context).filter { record ->
+        (record.status == "تم الصرف" || record.status == "محقق") &&
+            (try { LocalDate.parse(record.date).year == year } catch (_: Exception) { false })
+    }.sortedWith(compareBy<AchievementRecord> { it.branch }.thenBy { it.employee }.thenBy { it.product }.thenBy { it.date })
+        .map { record -> listOf(record.employee.ifBlank { "غير محدد" }, record.branch.ifBlank { "غير محدد" }, record.product, record.amount.toString(), record.date) }
+}
+
 fun achievedByProductForStaff(context: Context, employee: String, branch: String): Map<String, Double> {
     val currentYear = LocalDate.now().year
     return loadAchievementRecords(context).filter { record ->
