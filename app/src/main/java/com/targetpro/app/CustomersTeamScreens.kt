@@ -48,6 +48,7 @@ fun recordCustomerInteraction(c:Context,name:String,phone:String,event:String,de
  val row=listOf(safe(name),safe(phone),date,safe(event),safe(details),matched?.id.orEmpty()).joinToString("~")
  val old=prefs.getString("interactions","").orEmpty()
  prefs.edit().putString("interactions",if(old.isBlank())row else old+"\n"+row).apply()
+ recordAudit(c,"عميل",matched?.id ?: name,"تسجيل تعامل","$event","",details)
 }
 
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
@@ -140,7 +141,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
   }
  }
- pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
+ pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={recordAudit(c,"عميل",lead.id,"حذف","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"");data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
