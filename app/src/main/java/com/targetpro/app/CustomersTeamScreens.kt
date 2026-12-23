@@ -18,7 +18,7 @@ private data class Lead(val id:String,val name:String,val phone:String,val produ
 private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد الاستكمال","طلب مقدم","عميل حالي","معتذر")
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
- 
+
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
  val leads=readLeads(c).toMutableList()
  fun canonicalPhone(value:String):String{
@@ -52,6 +52,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
 @Composable fun CustomersScreen(){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
  var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
+ var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
  val shown=data.filter{(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
  Column(Modifier.fillMaxSize().padding(16.dp)){
   Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
@@ -67,7 +68,12 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      Text("الهاتف: ${lead.phone}");if(lead.note.isNotBlank())Text("ملاحظات: ${lead.note}")
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
-     DropdownMenu(sm,{sm=false}){stages.forEach{s->DropdownMenuItem(text={Text(s)},onClick={val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(stage=s);writeLeads(c,data)};sm=false})}}
+     DropdownMenu(sm,{sm=false}){stages.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
+      val i=data.indexOfFirst{it.id==lead.id}
+      if(stage=="مستندات قيد الاستكمال"||stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
+      else if(i>=0){data[i]=lead.copy(stage=stage);writeLeads(c,data)}
+      sm=false
+     })}}
      TextButton(onClick={editingLead=lead}){Text("تعديل البيانات")}
      TextButton(onClick={pendingDeleteLead=lead}){Text("حذف العميل")}
     }else Text("اضغط لعرض التفاصيل",style=MaterialTheme.typography.labelSmall)
@@ -76,18 +82,79 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  }
  if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
  editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data)};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
+ conversionLead?.let{lead->
+  LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment->
+   val loan=product in listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
+   val card=product=="بطاقات الائتمان"
+   val status=if(conversionStage=="عميل حالي"&&!loan&&!card)"محقق" else "قيد الإجراء"
+   val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment)
+   if(ok){
+    val index=data.indexOfFirst{it.id==lead.id}
+    val actualStage=if(conversionStage=="عميل حالي"&&(loan||card))"طلب مقدم" else conversionStage
+    if(index>=0){data[index]=lead.copy(phone=phone,product=product,stage=actualStage);writeLeads(c,data)}
+    Toast.makeText(c,if(loan||card)"تم تسجيل الطلب في الإنجازات، وسيصبح العميل حاليًا بعد تأكيد الصرف/الإصدار." else if(status=="محقق")"تم تسجيل الإنجاز وتحويل العميل إلى عميل حالي." else "تم تسجيل العملية كقيد الإجراء في الإنجازات.",Toast.LENGTH_LONG).show()
+    conversionLead=null
+   }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
+  }
+ }
  pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by remember(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by remember(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by remember(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by remember(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
  val products=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")
- AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp)){
-  OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف (اختياري)")})
+ AlertDialog(onDismissRequest=close,title={Text(if(initial==null)"إضافة عميل محتمل" else "تعديل بيانات العميل")},text={Column(Modifier.heightIn(max=450.dp)){
+  OutlinedTextField(n,{n=it;err=""},label={Text("اسم العميل")});OutlinedTextField(p,{p=normalizeDigits(it)},label={Text("رقم الهاتف")})
   Box{OutlinedButton(onClick={menu=true}){Text("المنتج: $pr")};DropdownMenu(menu,{menu=false}){products.forEach{x->DropdownMenuItem(text={Text(x)},onClick={pr=x;menu=false})}}}
   OutlinedTextField(no,{no=it},label={Text("ملاحظات / الخطوة القادمة")},minLines=2);if(err.isNotBlank())Text(err,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={if(n.isBlank())err="اكتب اسم العميل." else save(n.trim(),p.trim(),pr,no.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
 }
 
+@Composable private fun LeadConversionDialog(lead:Lead,stage:String,close:()->Unit,save:(String,String,Double,String,Int,String,Double)->Unit){
+ val context=LocalContext.current
+ val prefs=remember{context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)}
+ val custom=(prefs.getString("custom_products","").orEmpty().split("\n").filter{it.isNotBlank()})
+ val products=(listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة","الودائع والشهادات","بطاقات الائتمان","العملاء الجدد")+custom).distinct()
+ var product by remember(lead.id){mutableStateOf(lead.product)}
+ var phone by remember(lead.id){mutableStateOf(lead.phone)}
+ var amountText by remember(lead.id){mutableStateOf("")}
+ var date by remember(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
+ var duration by remember(lead.id){mutableStateOf("12")}
+ var cycle by remember(lead.id){mutableStateOf("شهري")}
+ var installment by remember(lead.id){mutableStateOf("")}
+ var productMenu by remember{mutableStateOf(false)}
+ var cycleMenu by remember{mutableStateOf(false)}
+ var error by remember{mutableStateOf("")}
+ val loans=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
+ val isLoan=product in loans
+ val isCount=product=="العملاء الجدد"||product=="بطاقات الائتمان"
+ AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState())){
+  Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
+  Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
+  OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  OutlinedTextField(amountText,{amountText=normalizeDigits(it);error=""},label={Text(if(isCount)"عدد الحسابات / البطاقات" else "قيمة المحقق بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  OutlinedTextField(date,{date=normalizeDigits(it);error=""},label={Text("تاريخ العملية (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  if(isLoan){
+   OutlinedTextField(duration,{duration=normalizeDigits(it).filter{ch->ch.isDigit()};error=""},label={Text("مدة القرض بالشهور")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   Box{OutlinedButton(onClick={cycleMenu=true},modifier=Modifier.fillMaxWidth()){Text("دورية القسط: $cycle")};DropdownMenu(cycleMenu,{cycleMenu=false}){listOf("شهري","ربع سنوي","نصف سنوي","سنوي","دفعة واحدة").forEach{v->DropdownMenuItem(text={Text(v)},onClick={cycle=v;cycleMenu=false})}}}
+   OutlinedTextField(installment,{installment=normalizeDigits(it);error=""},label={Text("مبلغ القسط الواحد بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  }
+  if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+ }},confirmButton={TextButton(onClick={
+  val a=parseLocalizedDouble(amountText);val d=parseLocalizedInt(duration)
+  val digits=phone.filter{it.isDigit()}
+  val months=when(cycle){"ربع سنوي"->3;"نصف سنوي"->6;"سنوي"->12;else->1}
+  when{
+   phone.isBlank()||digits.length !in 10..15->error="أدخل رقم هاتف صحيحًا للعميل."
+   a==null||a<=0->error="أدخل قيمة محقق صحيحة أكبر من صفر."
+   isCount&&a%1.0!=0.0->error="العدد يجب أن يكون صحيحًا بدون كسور."
+   runCatching{java.time.LocalDate.parse(date)}.isFailure->error="أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
+   isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
+   isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
+   isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
+   else->save(product,phone.trim(),a,date.trim(),if(isLoan)d?:0 else 0,if(isLoan)cycle else "",if(isLoan)parseLocalizedDouble(installment)?:0.0)
+  }
+ }){Text("تسجيل الإنجاز ومتابعة المرحلة")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
+}
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
 private fun writeStaff(c:Context,x:List<Staff>){c.getSharedPreferences("target_pro_team",0).edit().putString("staff",x.joinToString("\n"){listOf(it.id,it.name,it.branch,it.title,it.target,it.done).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
