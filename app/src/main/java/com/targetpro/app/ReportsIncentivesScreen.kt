@@ -68,12 +68,16 @@ private fun writePdf(c:Context,uri:Uri){
 @Composable fun ReportsIncentivesScreen(){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع والشهادات")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
+ var selectedEmployee by remember{mutableStateOf("كل الموظفين")};var selectedBranch by remember{mutableStateOf("كل الفروع")}
+ var employeeMenu by remember{mutableStateOf(false)};var branchMenu by remember{mutableStateOf(false)}
+ val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
+ val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
- val actualAmount=achievedAmountForIncentiveGroup(c,group)
+ val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch)
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
- val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroup(c,g) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
+ val totalActualIncentive=incentiveGroups.sumOf { g -> achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -81,6 +85,11 @@ private fun writePdf(c:Context,uri:Uri){
   Button(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel (CSV)")}
   OutlinedButton(onClick={pdfLauncher.launch("TargetPro-Report.pdf")},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
   Text("يشمل التقرير المستهدف السنوي والمحقق والمتبقي ونسبة الإنجاز لكل منتج.",style=MaterialTheme.typography.bodySmall)
+  HorizontalDivider(Modifier.padding(vertical=18.dp))
+  Text("تصفية الحوافز حسب الموظف والفرع",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+  Box{OutlinedButton(onClick={employeeMenu=true},Modifier.fillMaxWidth()){Text("الموظف: $selectedEmployee")};DropdownMenu(employeeMenu,{employeeMenu=false}){employeeOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedEmployee=option;employeeMenu=false})}}}
+  Box{OutlinedButton(onClick={branchMenu=true},Modifier.fillMaxWidth()){Text("الفرع: $selectedBranch")};DropdownMenu(branchMenu,{branchMenu=false}){branchOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={selectedBranch=option;branchMenu=false})}}}
+  Text("الحافز المعروض أدناه سيُحسب وفق الإنجازات المسجلة باسم الموظف والفرع المحددين، أو إجمالي الجميع.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("إعداد قيمة الحافز مقابل المحقق",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
   Box{OutlinedButton(onClick={menu=true},Modifier.fillMaxWidth()){Text("الفئة: $group")};DropdownMenu(menu,{menu=false}){incentiveGroups.forEach{g->DropdownMenuItem(text={Text(g)},onClick={group=g;rate=prefs.getString("rewardPerMillion_$g",if(g=="الودائع والشهادات")"5000" else if(g=="بطاقات الائتمان")"0" else "6000").orEmpty();menu=false})}}}
@@ -98,11 +107,13 @@ private fun writePdf(c:Context,uri:Uri){
   Card(Modifier.fillMaxWidth().padding(top=12.dp)){Column(Modifier.padding(14.dp)){
    Text("الحافز المحسوب من المحققات المسجلة فعليًا",fontWeight=FontWeight.Bold)
    Text("محقق فئة $group: ${englishNumber(actualAmount)}")
+   Text("النطاق: $selectedEmployee • $selectedBranch",style=MaterialTheme.typography.bodySmall)
    Text("الحافز التقديري لهذه الفئة: ${englishNumber(actualIncentive)} جنيه",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
    Text("يُحتسب فقط ما حالته «تم الصرف» أو «محقق» خلال السنة الحالية، وبقيمة الحافز المحفوظة لكل مليون جنيه محقق.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }}
   Card(Modifier.fillMaxWidth().padding(top=10.dp)){Column(Modifier.padding(14.dp)){
    Text("إجمالي الحوافز التقديرية لكل الفئات خلال السنة",fontWeight=FontWeight.Bold)
+   Text("النطاق: $selectedEmployee • $selectedBranch",style=MaterialTheme.typography.bodySmall)
    Text("${englishNumber(totalActualIncentive)} جنيه",style=MaterialTheme.typography.headlineSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
   }}
   Text("المحاكي تقديري، ويعتمد على قيمة الحافز لكل مليون التي تدخلها يدويًا؛ لا يمثل لائحة حوافز رسمية.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))
