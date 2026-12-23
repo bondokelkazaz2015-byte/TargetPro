@@ -231,6 +231,7 @@ fun AchievementsScreen() {
                 val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone, employee, branch)
                 records.add(record)
                 saveAchievementRecords(context, records)
+                recordAudit(context,"إنجاز / طلب",record.id,"إضافة", "المنتج / العميل / المبلغ / الحالة", "", product+" / "+customer+" / "+englishNumber(amount)+" / "+status, employee, branch)
                 syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
                 recordCustomerInteraction(context, customer.trim(), phone.trim(), "تسجيل عملية جديدة", product + " • الحالة: " + status + " • المبلغ/العدد: " + englishNumber(amount) + " • التاريخ: " + operationDate + " • الموظف: " + employee + " • الفرع: " + branch)
                 Toast.makeText(context, if (status == "محقق") "تم تسجيل الإنجاز وإضافته للمحقق" else if (product == "بطاقات الائتمان") "تم تسجيل طلب البطاقة، ولن يحتسب إلا بعد الإصدار" else "تم تسجيل طلب القرض، ولن يحتسب إلا بعد الصرف", Toast.LENGTH_LONG).show()
@@ -249,6 +250,7 @@ fun AchievementsScreen() {
             if (index >= 0) {
                 records[index] = records[index].copy(status = "تم الصرف", date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
                 saveAchievementRecords(context, records)
+                recordAudit(context,"إنجاز / طلب",record.id,"صرف قرض","الحالة / مبلغ القسط / عدد الأقساط",record.status, "تم الصرف / "+englishNumber(installmentAmount)+" / "+count, record.employee, record.branch)
                 syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
                 recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • دورية القسط: ${cycle} • مبلغ القسط: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
             }
@@ -277,6 +279,7 @@ fun AchievementsScreen() {
                     if (index >= 0) {
                         records[index] = records[index].copy(status = newStatus)
                         saveAchievementRecords(context, records)
+                        recordAudit(context,"إنجاز / طلب",record.id,"تغيير الحالة","الحالة",record.status,newStatus,record.employee,record.branch)
                         syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
                         recordCustomerInteraction(context, record.customer, record.phone, "تعديل حالة العملية", record.product + " • من الحالة «" + record.status + "» إلى «" + newStatus + "» • المبلغ/العدد: " + englishNumber(record.amount))
                         Toast.makeText(context, when (newStatus) { "محقق" -> "تم تأكيد الإنجاز"; "تم الصرف" -> "تم الصرف وإضافة الإنجاز تلقائيًا"; else -> "تم رفض الطلب" }, Toast.LENGTH_SHORT).show()
