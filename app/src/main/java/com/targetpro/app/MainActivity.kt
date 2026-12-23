@@ -334,7 +334,7 @@ private fun Dashboard(modifier: Modifier = Modifier) {
         item {
             val incentivePrefs = context.getSharedPreferences("target_pro_incentives", android.content.Context.MODE_PRIVATE)
             val salesRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_المبيعات",
-                incentivePrefs.getString("rewardPerMillion_القروض المضمونة", incentivePrefs.getString("rewardPerMillion_القروض غير المضمونة", "6000"))).orEmpty()) ?: 6000.0
+                incentivePrefs.getString("rewardPerMillion_القروض المضمونة", incentivePrefs.getString("rewardPerMillion_القروض غير المضمونة", incentivePrefs.getString("rewardPerMillion_القروض متناهية الصغر", "6000")))).orEmpty()) ?: 6000.0
             val depositsRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_الودائع",
                 incentivePrefs.getString("rewardPerMillion_الودائع والشهادات", "5000")).orEmpty()) ?: 5000.0
             val cardsRate = parseLocalizedDouble(incentivePrefs.getString("rewardPerMillion_بطاقات الائتمان", "0").orEmpty()) ?: 0.0
