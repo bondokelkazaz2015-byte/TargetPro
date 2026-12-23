@@ -44,6 +44,7 @@ fun TargetPlannerScreen() {
     var q3 by remember { mutableStateOf("25") }
     var q4 by remember { mutableStateOf("35") }
     var hasSaved by remember { mutableStateOf(false) }
+    var monthlyOverrides by remember { mutableStateOf<List<String>?>(null) }
     var statusRefresh by remember { mutableIntStateOf(0) }
     var pendingSaveAction by remember { mutableStateOf("") }
 
@@ -57,6 +58,8 @@ fun TargetPlannerScreen() {
         q2 = prefs.getString(p + "q2", "25") ?: "25"
         q3 = prefs.getString(p + "q3", "25") ?: "25"
         q4 = prefs.getString(p + "q4", "25") ?: "25"
+        val storedMonths = (1..12).map { prefs.getString(p + "m$it", "") ?: "" }
+        monthlyOverrides = storedMonths.takeIf { values -> values.all { it.isNotBlank() } }
     }
 
     val countBased = product == "العملاء الجدد" || product == "بطاقات الائتمان"
@@ -73,8 +76,29 @@ fun TargetPlannerScreen() {
     val rawQuarters = percentages.map { annualValue * it / 100.0 }
     val quarters = if (countBased) listOf(kotlin.math.round(rawQuarters[0]), kotlin.math.round(rawQuarters[1]), kotlin.math.round(rawQuarters[2]), annualValue - kotlin.math.round(rawQuarters[0]) - kotlin.math.round(rawQuarters[1]) - kotlin.math.round(rawQuarters[2])) else rawQuarters
     val firstMonthFits = baselineMode != "الشهر الأول" || amount <= quarters[0] + 0.009
-    val valid = annual > 0 && amount > 0 && (!countBased || amount % 1.0 == 0.0) && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
+    val baseValid = annual > 0 && amount > 0 && (!countBased || amount % 1.0 == 0.0) && percentages.all { it >= 0 } && kotlin.math.abs(totalPct - 100.0) < 0.01 && firstMonthFits
     val firstQuarterMonths = if (countBased) { val n = quarters[0].toInt(); if (baselineMode == "الشهر الأول") { val left = (n - amount.toInt()).coerceAtLeast(0); listOf(amount.toInt(), left / 2, left - left / 2).map { it.toDouble() } } else listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else if (baselineMode == "الشهر الأول") listOf(amount, (quarters[0] - amount) / 2.0, (quarters[0] - amount) / 2.0) else List(3) { quarters[0] / 3.0 }
+    val monthlyDefaults = buildList {
+        addAll(firstQuarterMonths)
+        for (quarterIndex in 1..3) {
+            val quarterValue = quarters[quarterIndex]
+            if (countBased) {
+                val n = quarterValue.toInt()
+                addAll(listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() })
+            } else {
+                addAll(List(3) { quarterValue / 3.0 })
+            }
+        }
+    }
+    val monthlyValues = monthlyOverrides ?: monthlyDefaults.map {
+        if (countBased) it.toInt().toString() else String.format(java.util.Locale.US, "%.2f", it)
+    }
+    val monthlyAmounts = monthlyValues.map { parseLocalizedDouble(it) ?: Double.NaN }
+    val monthlyTotals = (0..3).map { quarterIndex -> monthlyAmounts.drop(quarterIndex * 3).take(3).sum() }
+    val monthlyValid = monthlyAmounts.all { it.isFinite() && it >= 0.0 && (!countBased || it % 1.0 == 0.0) } &&
+        monthlyTotals.indices.all { kotlin.math.abs(monthlyTotals[it] - quarters[it]) < if (countBased) 0.001 else 0.011 }
+    val valid = baseValid && monthlyValid
+
     val savedStatuses = remember(products.toList(), statusRefresh) {
         products.map { item -> item to prefs.contains("product_$item:amount") }
     }
@@ -137,9 +161,26 @@ fun TargetPlannerScreen() {
                 if (!valid) Text(if (!firstMonthFits) "مبلغ الشهر الأول أكبر من مستهدف الربع الأول؛ راجع النسب أو المبلغ." else "راجع المبالغ والنسب؛ يجب أن يكون مجموع نسب الأرباع 100% وأن تكون نسبة الأساس أكبر من صفر.", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 quarters.forEachIndexed { i, value ->
                     Text("الربع ${i + 1}: ${if (countBased) englishNumber(value) else displayNumber(value)} $unit", modifier = Modifier.padding(top = 9.dp), fontWeight = FontWeight.SemiBold)
-                    val months = if (i == 0) firstQuarterMonths else if (countBased) { val n = value.toInt(); listOf(n / 3, n / 3, n - (n / 3) * 2).map { it.toDouble() } } else List(3) { value / 3.0 }
-                    months.forEachIndexed { m, v -> Text("  الشهر ${m + 1}: ${if (countBased) englishNumber(v) else displayNumber(v)} $unit", fontSize = 13.sp) }
+                    (0..2).forEach { m ->
+                        val monthIndex = i * 3 + m
+                        OutlinedTextField(
+                            value = monthlyValues[monthIndex],
+                            onValueChange = { raw ->
+                                val updated = monthlyValues.toMutableList()
+                                updated[monthIndex] = if (countBased) normalizeDigits(raw).filter { it in '0'..'9' } else normalizeDigits(raw)
+                                monthlyOverrides = updated
+                            },
+                            label = { Text("الشهر ${i * 3 + m + 1} ($unit)") },
+                            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+                            singleLine = true
+                        )
+                    }
+                    Text("إجمالي شهور الربع: ${if (countBased) englishNumber(monthlyTotals[i]) else displayNumber(monthlyTotals[i])} $unit", fontSize = 12.sp, color = if (kotlin.math.abs(monthlyTotals[i] - value) < if (countBased) 0.001 else 0.011) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
                 }
+                OutlinedButton(onClick = { monthlyOverrides = null }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Text("إعادة التوزيع الشهري تلقائيًا")
+                }
+                if (!monthlyValid) Text("مجموع الشهور الثلاثة في كل ربع يجب أن يساوي مستهدف الربع نفسه، مع أعداد صحيحة للمنتجات العددية.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             }
         }
         Button(onClick = { pendingSaveAction = "save" }, enabled = valid, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
@@ -169,9 +210,11 @@ fun TargetPlannerScreen() {
                     val action = pendingSaveAction
                     pendingSaveAction = ""
                     val p = "product_$product:"
-                    prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", normalizeDigits(baselineAmount))
+                    val editor = prefs.edit().putString(p + "mode", baselineMode).putString(p + "amount", normalizeDigits(baselineAmount))
                         .putString(p + "basePercent", normalizeDigits(baselinePercent)).putString(p + "q1", normalizeDigits(q1))
-                        .putString(p + "q2", normalizeDigits(q2)).putString(p + "q3", normalizeDigits(q3)).putString(p + "q4", normalizeDigits(q4)).apply()
+                        .putString(p + "q2", normalizeDigits(q2)).putString(p + "q3", normalizeDigits(q3)).putString(p + "q4", normalizeDigits(q4))
+                    monthlyValues.forEachIndexed { index, monthValue -> editor.putString(p + "m${index + 1}", normalizeDigits(monthValue)) }
+                    editor.apply()
                     hasSaved = true
                     statusRefresh++
                     if (action == "save_next") {
