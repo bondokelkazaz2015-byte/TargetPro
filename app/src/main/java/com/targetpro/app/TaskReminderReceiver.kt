@@ -27,14 +27,20 @@ class TaskReminderReceiver : BroadcastReceiver() {
         }
         val title = intent.getStringExtra("task_title").orEmpty().ifBlank { "مهمة متابعة" }
         val due = intent.getStringExtra("task_due").orEmpty()
+        val isInstallment = intent.getStringExtra("reminder_type") == "installment"
+        val contentTitle = if (isInstallment) "قسط مستحق: $title" else "موعد متابعة: $title"
+        val contentText = if (isInstallment) {
+            val remaining = intent.getDoubleExtra("installment_remaining", 0.0)
+            "قسط مستحق بتاريخ $due • المتبقي: ${String.format(java.util.Locale.US, "%.2f", remaining)} جنيه"
+        } else if (due.isBlank()) "لديك مهمة مستحقة اليوم." else "موعد المهمة اليوم: $due"
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, channelId)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }.setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("موعد متابعة: $title")
-            .setContentText(if (due.isBlank()) "لديك مهمة مستحقة اليوم." else "موعد المهمة اليوم: $due")
+            .setContentTitle(contentTitle)
+            .setContentText(contentText)
             .setAutoCancel(true)
             .build()
         manager.notify(intent.getIntExtra("task_id", title.hashCode()), notification)
