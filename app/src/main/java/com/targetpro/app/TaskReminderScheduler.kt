@@ -8,7 +8,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private fun parseTaskDueDate(value: String): LocalDate? {
+fun parseTaskDueDate(value: String): LocalDate? {
     val clean = value.trim()
     val formats = listOf(
         DateTimeFormatter.ofPattern("d/M/yyyy"),
@@ -22,10 +22,13 @@ private fun parseTaskDueDate(value: String): LocalDate? {
 
 fun scheduleTaskReminder(context: Context, id: String, title: String, due: String) {
     val date = parseTaskDueDate(due) ?: return
-    val triggerAt = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-    if (triggerAt <= System.currentTimeMillis()) return
+    val dueAt = date.atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val triggerAt = if (dueAt > System.currentTimeMillis()) dueAt else
+        LocalDate.now().plusDays(1).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
     val intent = Intent(context, TaskReminderReceiver::class.java).apply {
+        putExtra("reminder_type", "task")
+        putExtra("reminder_id", id)
         putExtra("task_id", id.hashCode())
         putExtra("task_title", title)
         putExtra("task_due", due)
