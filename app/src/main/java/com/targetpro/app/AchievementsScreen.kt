@@ -137,7 +137,7 @@ fun achievedByProductForStaff(context: Context, employee: String, branch: String
     }.groupBy { it.product }.mapValues { (_, records) -> records.sumOf { it.amount } }
 }
 
-fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String, employee: String, branch: String): Double {
+fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String, employee: String, branch: String, quarter: Int? = null): Double {
     val products = when (group) {
         "الودائع والشهادات" -> listOf("الودائع والشهادات")
         "القروض المضمونة" -> listOf("القروض المضمنة")
@@ -152,7 +152,32 @@ fun achievedAmountForIncentiveGroupByAttribution(context: Context, group: String
         record.product in products && (record.status == "تم الصرف" || record.status == "محقق") &&
             (employee == "كل الموظفين" || record.employee == employee) &&
             (branch == "كل الفروع" || record.branch == branch) &&
-            (try { LocalDate.parse(record.date).year == year } catch (_: Exception) { false })
+            (try {
+                val date = LocalDate.parse(record.date)
+                date.year == year && (quarter == null || date.monthValue in ((quarter - 1) * 3 + 1)..(quarter * 3))
+            } catch (_: Exception) { false })
+    }.sumOf { it.amount }
+}
+
+fun pendingAmountForIncentiveGroupByAttribution(context: Context, group: String, employee: String, branch: String, quarter: Int? = null): Double {
+    val products = when (group) {
+        "الودائع والشهادات" -> listOf("الودائع والشهادات")
+        "القروض المضمونة" -> listOf("القروض المضمنة")
+        "القروض غير المضمونة" -> listOf("القروض غير المضمنة")
+        "القروض الزراعية" -> listOf("القروض الزراعية")
+        "القروض متناهية الصغر" -> listOf("القروض متناهية الصغر")
+        "بطاقات الائتمان" -> listOf("بطاقات الائتمان")
+        else -> listOf(group)
+    }
+    val year = LocalDate.now().year
+    return loadAchievementRecords(context).filter { record ->
+        record.product in products && record.status == "قيد الإجراء" &&
+            (employee == "كل الموظفين" || record.employee == employee) &&
+            (branch == "كل الفروع" || record.branch == branch) &&
+            (try {
+                val date = LocalDate.parse(record.date)
+                date.year == year && (quarter == null || date.monthValue in ((quarter - 1) * 3 + 1)..(quarter * 3))
+            } catch (_: Exception) { false })
     }.sumOf { it.amount }
 }
 
