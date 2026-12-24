@@ -215,6 +215,23 @@ fun createDisbursedAmortizingInstallmentSchedule(
     entries.addAll(generated)
     return saveInstallments(context, entries)
 }
+fun customerInstallmentProfileRows(context: Context, customer: String, phone: String): List<List<String>> {
+    val phoneKey = phoneDigits(phone).takeLast(10)
+    val matched = loadInstallments(context).filter { item ->
+        if (phoneKey.isNotBlank()) phoneDigits(item.phone).takeLast(10) == phoneKey
+        else item.customer.trim().equals(customer.trim(), ignoreCase = true)
+    }
+    return matched.groupBy { installmentGroupKey(it) }.map { (scheduleId, rows) ->
+        val next = rows.filter { !it.isPaid }.minByOrNull { it.dueDate }
+        listOf(
+            scheduleId, rows.first().loanType, rows.size.toString(),
+            rows.count { it.isPaid }.toString(),
+            money(rows.sumOf { it.paid }), money(rows.sumOf { it.remaining }),
+            next?.dueDate?.toString().orEmpty(), next?.let { money(it.remaining) }.orEmpty()
+        )
+    }.sortedBy { it.getOrNull(6).orEmpty().ifBlank { "9999-12-31" } }
+}
+
 private fun installmentReminderId(index: Int, item: InstallmentEntry): String =
     "$index|${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
 
