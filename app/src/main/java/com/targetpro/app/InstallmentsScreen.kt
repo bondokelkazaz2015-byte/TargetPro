@@ -25,6 +25,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.util.UUID
 
 private data class InstallmentEntry(
     val customer: String,
@@ -38,7 +39,8 @@ private data class InstallmentEntry(
     val loanType: String = "غير محدد",
     val principalAmount: Double = 0.0,
     val interestAmount: Double = 0.0,
-    val openingBalance: Double = 0.0
+    val openingBalance: Double = 0.0,
+    val scheduleId: String = ""
 ) {
     val remaining: Double get() = (amount - paid).coerceAtLeast(0.0)
     val isPaid: Boolean get() = remaining < 0.005
@@ -58,8 +60,7 @@ private fun installmentArrearsFor(
     val sameSchedule = entries.filter {
         it.customer.trim() == item.customer.trim() &&
             phoneDigits(it.phone).takeLast(10) == phoneDigits(item.phone).takeLast(10) &&
-            it.loanType == item.loanType &&
-            it.total == item.total &&
+            installmentGroupKey(it) == installmentGroupKey(item) &&
             !it.isPaid &&
             !it.dueDate.isAfter(today)
     }
@@ -71,6 +72,14 @@ private fun installmentArrearsFor(
         daysLate = oldestOverdue?.let { ChronoUnit.DAYS.between(it, today).toInt() } ?: 0
     )
 }
+
+private fun installmentGroupKey(item: InstallmentEntry): String =
+    item.scheduleId.takeIf { it.isNotBlank() } ?: (phoneDigits(item.phone).takeLast(10) + "|" + item.customer.trim().lowercase())
+
+private fun latestInstallmentPaymentDate(item: InstallmentEntry): LocalDate? =
+    item.paymentLog.split(";").mapNotNull { entry ->
+        runCatching { LocalDate.parse(entry.substringBefore(":").trim()) }.getOrNull()
+    }.maxOrNull()
 
 private fun displayInstallmentPhone(value: String): String {
     var digits = phoneDigits(value)
@@ -140,7 +149,8 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
                 if (p.size >= 9) p[8] else "غير محدد",
                 if (p.size >= 10) p[9].toDoubleOrNull() ?: 0.0 else 0.0,
                 if (p.size >= 11) p[10].toDoubleOrNull() ?: 0.0 else 0.0,
-                if (p.size >= 12) p[11].toDoubleOrNull() ?: 0.0 else 0.0
+                if (p.size >= 12) p[11].toDoubleOrNull() ?: 0.0 else 0.0,
+                if (p.size >= 13) p[12] else ""
             )
         } catch (_: Exception) { null }
     }
@@ -148,7 +158,7 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
 
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>): Boolean {
     val raw = entries.joinToString("\n") {
-        "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.principalAmount}~${it.interestAmount}~${it.openingBalance}"
+        "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.principalAmount}~${it.interestAmount}~${it.openingBalance}~${it.scheduleId.replace("~", " ").replace("\r", " ").replace("\n", " ")}"
     }
     val saved = context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).commit()
     if (saved) syncInstallmentReminders(context, entries)
@@ -160,9 +170,10 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
     val months = cycleMonths(cycle)
     // A one-time payment must always create exactly one entry, regardless of a stale or invalid count.
     val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
+    val scheduleId = UUID.randomUUID().toString()
     val generated = (0 until effectiveCount).map { index ->
         val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(months * index)
-        InstallmentEntry(customer, phone, due, installmentAmount, index + 1, effectiveCount, loanType = loanType)
+        InstallmentEntry(customer, phone, due, installmentAmount, index + 1, effectiveCount, loanType = loanType, scheduleId = scheduleId)
     }
     entries.addAll(generated)
     saveInstallments(context, entries)
@@ -170,7 +181,8 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
 
 fun createDisbursedAmortizingInstallmentSchedule(
     context: Context, customer: String, phone: String, loanType: String,
-    principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int
+    principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int,
+    scheduleId: String = UUID.randomUUID().toString()
 ): Boolean {
     if (principal <= 0.0 || months !in 1..600 || annualRatePercent !in 0.0..100.0) return false
     val rate = annualRatePercent / 1200.0
@@ -188,7 +200,7 @@ fun createDisbursedAmortizingInstallmentSchedule(
             dueDate = firstDate.plusMonths(index.toLong()),
             amount = actualPayment, number = index + 1, total = months,
             loanType = loanType, principalAmount = principalPart,
-            interestAmount = interest, openingBalance = balance
+            interestAmount = interest, openingBalance = balance, scheduleId = scheduleId
         )
         balance = (balance - principalPart).coerceAtLeast(0.0)
         entry
@@ -274,7 +286,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                 (loanFilter == "كل أنواع القروض" || item.loanType == loanFilter)
         }
         .groupBy { indexed ->
-            phoneDigits(indexed.value.phone).takeLast(10) + "|" + indexed.value.customer.trim().lowercase()
+            installmentGroupKey(indexed.value)
         }
         .values
         .map { group -> group.sortedBy { it.value.dueDate } }
@@ -390,15 +402,9 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                 LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filteredGroups, key = { group -> group.first().index }) { group ->
                         val customer = group.first().value.customer
-                        val allCustomerIndexed = entries.withIndex().filter { indexed ->
-                            indexed.value.customer.trim().equals(customer.trim(), ignoreCase = true) &&
-                                phoneDigits(indexed.value.phone).takeLast(10) == phoneDigits(group.first().value.phone).takeLast(10)
-                        }
-                        val customerEntries = allCustomerIndexed.map { it.value }
-                        val allCustomerEntries = entries.filter {
-                            it.customer.trim().equals(customer.trim(), ignoreCase = true) &&
-                                phoneDigits(it.phone).takeLast(10) == phoneDigits(group.first().value.phone).takeLast(10)
-                        }
+                        val activeScheduleKey = installmentGroupKey(group.first().value)
+                        val allCustomerIndexed = entries.withIndex().filter { indexed -> installmentGroupKey(indexed.value) == activeScheduleKey }
+                        val allCustomerEntries = allCustomerIndexed.map { it.value }
                         val dueNow = allCustomerEntries.filter { !it.isPaid && !it.dueDate.isAfter(today) }
                         val overdue = dueNow.filter { it.dueDate.isBefore(today) }
                         val paidEntries = allCustomerEntries.filter { it.paid > 0.004 }
@@ -411,7 +417,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                             }
                         }.maxOrNull()
                         val nextDue = allCustomerEntries.filter { !it.isPaid }.minByOrNull { it.dueDate }
-                        var expanded by remember(customer, group.first().value.phone) { mutableStateOf(false) }
+                        var expanded by remember(activeScheduleKey) { mutableStateOf(false) }
                         Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
                             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -435,7 +441,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                         val originalIndex = indexedItem.index
                                         val item = indexedItem.value
                                         val isNext = nextDue != null && item.dueDate == nextDue.dueDate && item.number == nextDue.number && item.loanType == nextDue.loanType
-                                        val isLastPaid = paidEntries.maxByOrNull { it.dueDate }?.let { it.dueDate == item.dueDate && it.number == item.number && it.loanType == item.loanType } == true
+                                        val isLastPaid = paidEntries.maxByOrNull { latestInstallmentPaymentDate(it) ?: LocalDate.MIN }?.let { it.dueDate == item.dueDate && it.number == item.number && it.scheduleId == item.scheduleId } == true
                                         val rowColor = when {
                                             isNext -> MaterialTheme.colorScheme.tertiaryContainer
                                             isLastPaid -> MaterialTheme.colorScheme.secondaryContainer
@@ -562,7 +568,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
             val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
             val generated = (0 until effectiveCount).map { index ->
                 val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(cycleMonths(cycle) * index)
-                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType)
+                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType, scheduleId = UUID.randomUUID().toString())
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
