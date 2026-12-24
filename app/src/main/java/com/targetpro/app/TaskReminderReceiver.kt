@@ -33,8 +33,8 @@ class TaskReminderReceiver : BroadcastReceiver() {
         val contentTitle = if (installmentOverdue) "قسط متأخر: $title" else if (isInstallment) "قسط مستحق: $title" else if (taskOverdue) "مهمة متأخرة: $title" else "موعد متابعة: $title"
         val contentText = if (isInstallment) {
             val remaining = intent.getDoubleExtra("installment_remaining", 0.0)
-            "قسط مستحق بتاريخ $due • المتبقي: ${String.format(java.util.Locale.US, "%.2f", remaining)} جنيه"
-        } else if (due.isBlank()) "لديك مهمة مستحقة اليوم." else "موعد المهمة اليوم: $due"
+            "قسط مستحق بتاريخ ${targetProDisplayDate(due)} • المتبقي: ${String.format(java.util.Locale.US, "%.2f", remaining)} جنيه"
+        } else if (due.isBlank()) "لديك مهمة مستحقة اليوم." else "موعد المهمة اليوم: ${targetProDisplayDate(due)}"
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, channelId)
         } else {
