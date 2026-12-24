@@ -64,11 +64,13 @@ private fun TargetProApp() {
     var showTasks by remember { mutableStateOf(false) }
     var showAudit by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
+    var showExcusedCustomers by remember { mutableStateOf(false) }
     var showExitConfirmation by remember { mutableStateOf(false) }
     BackHandler {
         when {
             showExitConfirmation -> showExitConfirmation = false
             showBackup -> showBackup = false
+            showExcusedCustomers -> showExcusedCustomers = false
             showAudit -> showAudit = false
             showTasks -> showTasks = false
             showReports -> showReports = false
@@ -106,7 +108,7 @@ private fun TargetProApp() {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الأقساط", "المزيد").forEachIndexed { i, label ->
                 NavigationBarItem(
                     selected = tab == i,
-                    onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false }, 
+                    onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false }, 
                     icon = {
                         Box(
                             Modifier.size(width = 42.dp, height = 30.dp)
@@ -126,6 +128,10 @@ private fun TargetProApp() {
             } }
         }) { padding ->
             when {
+                showExcusedCustomers -> Column(Modifier.padding(padding)) {
+                    TextButton(onClick = { showExcusedCustomers = false }) { Text("رجوع إلى المزيد") }
+                    CustomersScreen(Modifier.weight(1f), showExcusedOnly = true)
+                }
                 showBackup -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showBackup = false }) { Text("رجوع إلى المزيد") }
                     BackupRestoreScreen(Modifier.weight(1f))
@@ -175,6 +181,11 @@ private fun TargetProApp() {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("المهام والمتابعة")
+                    }
+                    Button(onClick = { showExcusedCustomers = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.PersonOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+                        Spacer(Modifier.width(10.dp))
+                        Text("عملاء معتذرون")
                     }
                     Button(onClick = { showBackup = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
