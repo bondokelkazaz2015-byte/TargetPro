@@ -486,6 +486,8 @@ private fun DisbursementScheduleDialog(
     val totalInterestPreview = schedulePreview.sumOf { it.second }
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
+    var showScheduleQuestion by remember { mutableStateOf(false) }
+    var showScheduleTable by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("بيانات الصرف وجدول الأقساط") },
@@ -498,7 +500,8 @@ private fun DisbursementScheduleDialog(
                 OutlinedTextField(phoneText, { phoneText = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم هاتف العميل للاتصال والواتساب") }, singleLine = true)
                 OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true)
                 Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
-                Text("القسط الشهري الثابت المحسوب: ${englishNumber(calculatedPayment)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                Text("القسط الشهري الثابت المحسوب: ${englishNumber(calculatedPayment)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().clickable { showScheduleQuestion = true }.padding(vertical = 8.dp))
+                Text("اضغط على مبلغ القسط لعرض جدول الأقساط بالتواريخ.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TargetProDatePickerField(disbursementDate, { disbursementDate = it; error = "" }, "تاريخ الصرف الفعلي — يمكن اختيار تاريخ سابق")
                 TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ بداية أول قسط")
                 Text(
@@ -532,11 +535,37 @@ private fun DisbursementScheduleDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
+    if (showScheduleQuestion) AlertDialog(
+        onDismissRequest = { showScheduleQuestion = false },
+        title = { Text("عرض جدول الأقساط؟") },
+        text = { Text("هل تريد عرض جدول الأقساط كاملًا بالتواريخ، مع أصل القرض والفائدة المتناقصة والرصيد المتبقي بعد كل قسط؟") },
+        confirmButton = { TextButton(onClick = { showScheduleQuestion = false; showScheduleTable = true }) { Text("عرض الجدول") } },
+        dismissButton = { TextButton(onClick = { showScheduleQuestion = false }) { Text("لاحقًا") } }
+    )
+    if (showScheduleTable) AlertDialog(
+        onDismissRequest = { showScheduleTable = false },
+        title = { Text("جدول السداد التفصيلي") },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                Text("القرض: ${englishNumber(principalAmount)} جنيه • الفائدة السنوية: ${englishNumber(annualRate)}%")
+                Text("القسط الشهري: ${englishNumber(calculatedPayment)} جنيه", fontWeight = FontWeight.Bold)
+                schedulePreview.forEachIndexed { index, row ->
+                    val dueDate = runCatching { LocalDate.parse(firstDate).plusMonths(index.toLong()) }.getOrNull()
+                    Text("القسط ${index + 1} — ${dueDate?.let { targetProDisplayDate(it.toString()) } ?: "—"}", fontWeight = FontWeight.SemiBold)
+                    Text("أصل القرض: ${englishNumber(row.first)} ج • الفائدة: ${englishNumber(row.second)} ج")
+                    Text("القسط: ${englishNumber(row.first + row.second)} ج • الرصيد المتبقي: ${englishNumber(row.third)} ج", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider()
+                }
+                Text("إجمالي الفائدة: ${englishNumber(totalInterestPreview)} جنيه • إجمالي السداد: ${englishNumber(principalAmount + totalInterestPreview)} جنيه", fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = { TextButton(onClick = { showScheduleTable = false }) { Text("إغلاق") } }
+    )
     if (confirm) {
         val amount = calculatedPayment
         val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { LocalDate.now() }
         val paidDate = try { LocalDate.parse(disbursementDate) } catch (_: Exception) { LocalDate.now() }
-        val count = if (record.annualInterestRate >= 0.0) durationMonths else if (cycle == "دفعة واحدة") 1 else durationMonths / monthsPerInstallment
+        val count = durationMonths
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأكيد بيانات صرف القرض") },
@@ -552,7 +581,7 @@ private fun DisbursementScheduleDialog(
                 Text("بداية أول قسط: ${targetProDisplayDate(date.toString())}")
                 Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
                 Text("إجمالي أصل القرض: ${englishNumber(principalAmount)} جنيه")
-                if (record.annualInterestRate >= 0.0) {
+                if (true) {
                     Text("إجمالي الفائدة المتوقعة: ${englishNumber(totalInterestPreview)} جنيه")
                     Text("إجمالي المبلغ المستحق: ${englishNumber(principalAmount + totalInterestPreview)} جنيه")
                     Text("تفاصيل جدول السداد (أصل + فائدة + الرصيد المتبقي):", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
