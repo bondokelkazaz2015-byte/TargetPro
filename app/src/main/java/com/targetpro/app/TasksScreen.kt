@@ -40,6 +40,19 @@ fun searchTaskRecords(context: Context, query: String): List<List<String>> {
   .map { listOf(it.title,it.due,it.note,if(it.done)"منتهية" else "مفتوحة") }
 }
 
+fun dashboardTaskAlerts(context: Context, daysAhead: Long = 7): List<List<String>> {
+    val today = java.time.LocalDate.now()
+    val end = today.plusDays(daysAhead.coerceAtLeast(0))
+    return readTasks(context).filter { task ->
+        if (task.done || task.due.isBlank()) false
+        else runCatching { !java.time.LocalDate.parse(task.due).isAfter(end) }.getOrDefault(false)
+    }.sortedBy { it.due }.take(30).map { task ->
+        val due = runCatching { java.time.LocalDate.parse(task.due) }.getOrNull()
+        val state = when { due == null -> "موعد غير محدد"; due.isBefore(today) -> "متأخرة"; due == today -> "اليوم"; else -> "قريبًا" }
+        listOf(task.title, task.due, task.note, state)
+    }
+}
+
 @Composable fun TasksScreen(initialSearch:String = "") {
  val c= LocalContext.current
  val tasks= remember { mutableStateListOf<WorkTask>().apply{addAll(readTasks(c))} }
