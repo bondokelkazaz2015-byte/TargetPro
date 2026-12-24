@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -81,15 +83,17 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
  var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
- val shown=data.filter{(if(showExcusedOnly)it.stage in listOf("معتذر","عميل معتذر") else it.stage !in listOf("معتذر","عميل معتذر"))&&(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
+ var filterExpanded by remember{mutableStateOf(false)};var sortOrder by remember{mutableStateOf("الأحدث")}
+ val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
+ val shown=data.filter{(if(showExcusedOnly)it.stage in listOf("معتذر","عميل معتذر") else it.stage !in listOf("معتذر","عميل معتذر"))&&(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}.let{rows->when(sortOrder){"الاسم"->rows.sortedBy{it.name.lowercase()};"المرحلة"->rows.sortedBy{it.stage};else->rows.reversed()}}
  Column(modifier.fillMaxSize().padding(horizontal=16.dp).padding(top=24.dp,bottom=12.dp)){
   Text(if(showExcusedOnly)"عملاء معتذرون" else "إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text(if(showExcusedOnly)"قائمة العملاء الذين اعتذروا، محفوظة للرجوع إليها." else "متابعة العميل من أول فرصة وحتى تحويله إلى الإنجازات.")
   if(!showExcusedOnly)Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
-  OutlinedTextField(search,{search=it},label={Text("بحث بالاسم أو رقم الهاتف")},modifier=Modifier.fillMaxWidth(),singleLine=true)
-  Box{OutlinedButton(onClick={menu=true}){Text("المرحلة: $filter ▾")};DropdownMenu(menu,{menu=false}){(listOf("الكل")+stages).forEach{s->DropdownMenuItem(text={Text(s)},onClick={filter=s;menu=false})}}}
+  TargetProListTools(search,{search=it},"ابحث بالاسم أو الهاتف أو المنتج",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الأحدث","الاسم","المرحلة"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={if(shown.isNotEmpty())scrollScope.launch{listState.animateScrollToItem(shown.lastIndex)}},addAction=if(showExcusedOnly)null else ({add=true}))
+  if(filterExpanded) Box{OutlinedButton(onClick={menu=true}){Text("المرحلة: $filter ▾")};DropdownMenu(menu,{menu=false}){(listOf("الكل")+stages).forEach{s->DropdownMenuItem(text={Text(s)},onClick={filter=s;menu=false})}}}
   Text(if(showExcusedOnly)"عدد العملاء المعتذرين: "+shown.size else "إجمالي العملاء: "+data.count{it.stage !in listOf("معتذر","عميل معتذر")}+"   •   العملاء الحاليون: "+data.count{it.stage=="عميل حالي"},Modifier.padding(vertical=8.dp))
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){lead->
+  LazyColumn(state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){lead->
    Card(Modifier.fillMaxWidth().clickable{expanded=if(expanded==lead.id)"" else lead.id}){Column(Modifier.padding(12.dp)){
     Text(lead.name,fontWeight=FontWeight.Bold);Text("${lead.product} • ${lead.stage}")
     if(expanded==lead.id){
