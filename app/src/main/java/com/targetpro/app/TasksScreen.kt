@@ -63,7 +63,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
    items(shown,key={it.id}) { task ->
     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
      Text(task.title,fontWeight=FontWeight.Bold)
-     if(task.due.isNotBlank()) Text("موعد المتابعة: ${targetProDisplayDate(task.due, java.time.format.DateTimeFormatter.ofPattern(\"dd/MM/yyyy\"))}")
+     if(task.due.isNotBlank()) Text("موعد المتابعة: ${targetProDisplayDate(task.due)}")
      if(task.note.isNotBlank()) Text(task.note)
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
       TextButton(onClick={val i=tasks.indexOfFirst{it.id==task.id};if(i>=0){tasks[i]=task.copy(done=!task.done);saveTasks(c,tasks);recordAudit(c,"مهمة",task.id,if(task.done)"إعادة فتح" else "إتمام", "الحالة",if(task.done)"مكتملة" else "مفتوحة",if(task.done)"مفتوحة" else "مكتملة");if(task.done)scheduleTaskReminder(c,task.id,task.title,task.due)else cancelTaskReminder(c,task.id)}}){Text(if(task.done)"إعادة فتح" else "تمت")}
