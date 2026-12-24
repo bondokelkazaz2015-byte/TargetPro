@@ -34,7 +34,10 @@ private data class InstallmentEntry(
     val total: Int,
     val paid: Double = 0.0,
     val paymentLog: String = "",
-    val loanType: String = "غير محدد"
+    val loanType: String = "غير محدد",
+    val principalAmount: Double = 0.0,
+    val interestAmount: Double = 0.0,
+    val openingBalance: Double = 0.0
 ) {
     val remaining: Double get() = (amount - paid).coerceAtLeast(0.0)
     val isPaid: Boolean get() = remaining < 0.005
@@ -133,7 +136,10 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
                 p[0], p[1], LocalDate.parse(p[2]), p[3].toDouble(), p[4].toInt(), p[5].toInt(),
                 if (p.size >= 7) p[6].toDoubleOrNull() ?: 0.0 else 0.0,
                 if (p.size >= 8) p[7] else "",
-                if (p.size >= 9) p[8] else "غير محدد"
+                if (p.size >= 9) p[8] else "غير محدد",
+                if (p.size >= 10) p[9].toDoubleOrNull() ?: 0.0 else 0.0,
+                if (p.size >= 11) p[10].toDoubleOrNull() ?: 0.0 else 0.0,
+                if (p.size >= 12) p[11].toDoubleOrNull() ?: 0.0 else 0.0
             )
         } catch (_: Exception) { null }
     }
@@ -141,7 +147,7 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
 
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) {
     val raw = entries.joinToString("\n") {
-        "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}"
+        "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.principalAmount}~${it.interestAmount}~${it.openingBalance}"
     }
     context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
     syncInstallmentReminders(context, entries)
@@ -160,6 +166,35 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
     saveInstallments(context, entries)
 }
 
+fun createDisbursedAmortizingInstallmentSchedule(
+    context: Context, customer: String, phone: String, loanType: String,
+    principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int
+) {
+    if (principal <= 0.0 || months !in 1..600 || annualRatePercent !in 0.0..100.0) return
+    val rate = annualRatePercent / 1200.0
+    val payment = if (rate == 0.0) principal / months else {
+        val factor = Math.pow(1.0 + rate, -months.toDouble())
+        principal * rate / (1.0 - factor)
+    }
+    var balance = principal
+    val generated = (0 until months).map { index ->
+        val interest = balance * rate
+        val principalPart = if (index == months - 1) balance else (payment - interest).coerceAtMost(balance)
+        val actualPayment = principalPart + interest
+        val entry = InstallmentEntry(
+            customer = customer, phone = phone,
+            dueDate = firstDate.plusMonths(index.toLong()),
+            amount = actualPayment, number = index + 1, total = months,
+            loanType = loanType, principalAmount = principalPart,
+            interestAmount = interest, openingBalance = balance
+        )
+        balance = (balance - principalPart).coerceAtLeast(0.0)
+        entry
+    }
+    val entries = loadInstallments(context).toMutableList()
+    entries.addAll(generated)
+    saveInstallments(context, entries)
+}
 private fun installmentReminderId(index: Int, item: InstallmentEntry): String =
     "$index|${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
 
@@ -342,6 +377,10 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                 Text("نوع القرض: ${item.loanType}")
                                 Text("القسط ${item.number} من ${item.total}")
                                 Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
+                                if (item.principalAmount > 0.0 || item.interestAmount > 0.0) {
+                                    Text("أصل القسط: ${money(item.principalAmount)} جنيه • الفائدة: ${money(item.interestAmount)} جنيه")
+                                    Text("رصيد الأصل قبل القسط: ${money(item.openingBalance)} جنيه", style = MaterialTheme.typography.bodySmall)
+                                }
                                 Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
                                 Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
                                     color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
