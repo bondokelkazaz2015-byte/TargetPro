@@ -245,14 +245,14 @@ fun achievedAmountForIncentiveGroup(context: Context, group: String): Double {
 }
 
 @Composable
-fun AchievementsScreen(modifier: Modifier = Modifier) {
+fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = "") {
     val context = LocalContext.current
     val records = remember { mutableStateListOf<AchievementRecord>().apply { addAll(loadAchievementRecords(context)) } }
     var showAdd by remember { mutableStateOf(false) }
     var pendingStatus by remember { mutableStateOf<String?>(null) }
     var selectedRecord by remember { mutableStateOf<String?>(null) }
     var showDisbursementForm by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(initialSearch) { mutableStateOf(initialSearch) }
     var filterExpanded by remember { mutableStateOf(false) }
     var statusFilter by remember { mutableStateOf("الكل") }
     var productFilter by remember { mutableStateOf("كل المنتجات") }
