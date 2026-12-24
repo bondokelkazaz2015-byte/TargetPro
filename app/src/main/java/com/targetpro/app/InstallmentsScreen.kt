@@ -206,6 +206,12 @@ fun createDisbursedAmortizingInstallmentSchedule(
         entry
     }
     val entries = loadInstallments(context).toMutableList()
+    val existingSchedule = entries.filter { it.scheduleId == scheduleId }
+    if (existingSchedule.isNotEmpty()) {
+        if (existingSchedule.size == months) return true
+        if (existingSchedule.any { it.paid > 0.004 }) return false
+        entries.removeAll { it.scheduleId == scheduleId }
+    }
     entries.addAll(generated)
     return saveInstallments(context, entries)
 }
@@ -410,12 +416,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                         val paidEntries = allCustomerEntries.filter { it.paid > 0.004 }
                         val totalPaid = allCustomerEntries.sumOf { it.paid }
                         val totalRemaining = allCustomerEntries.sumOf { it.remaining }
-                        val lastPaidDate = paidEntries.flatMap { item ->
-                            item.paymentLog.split(";").mapNotNull { log ->
-                                val dateText = log.substringBefore(":").trim()
-                                runCatching { LocalDate.parse(dateText) }.getOrNull()
-                            }
-                        }.maxOrNull()
+                        val lastPaidDate = paidEntries.mapNotNull { latestInstallmentPaymentDate(it) }.maxOrNull()
                         val nextDue = allCustomerEntries.filter { !it.isPaid }.minByOrNull { it.dueDate }
                         var expanded by remember(activeScheduleKey) { mutableStateOf(false) }
                         Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
@@ -423,19 +424,20 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(customer, fontWeight = FontWeight.Bold)
-                                        Text("الهاتف: ${displayInstallmentPhone(group.first().value.phone)}", style = MaterialTheme.typography.bodySmall)
-                                        Text("إجمالي الأقساط: ${allCustomerEntries.size} • المسدد بالكامل: ${allCustomerEntries.count { it.isPaid }}", style = MaterialTheme.typography.bodySmall)
-                                        Text("إجمالي المدفوع: ${money(totalPaid)} ج • المتبقي: ${money(totalRemaining)} ج", style = MaterialTheme.typography.bodySmall)
-                                        Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                        Text("آخر سداد: ${lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"}", style = MaterialTheme.typography.bodySmall)
+                                        Text(if (nextDue != null) "القسط القادم: \${money(nextDue.amount)} جنيه" else "اكتمل سداد جميع الأقساط", style = MaterialTheme.typography.bodySmall)
                                     }
                                     Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                        Text("المستحق الآن", style = MaterialTheme.typography.labelSmall)
-                                        Text("${money(dueNow.sumOf { it.remaining })} ج", color = if (dueNow.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                                        Text("مدة التأخير: ${overdue.minOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() }?.let { overdue.maxOf { row -> ChronoUnit.DAYS.between(row.dueDate, today).toInt() } } ?: 0} يوم", style = MaterialTheme.typography.labelSmall)
+                                        Text(if (nextDue != null) targetProDisplayDate(nextDue.dueDate.toString()) else "مكتمل", fontWeight = FontWeight.SemiBold, color = if (dueNow.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                                        Text(if (expanded) "إخفاء التفاصيل ▲" else "عرض التفاصيل ▼", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
                                 if (expanded) {
+                                    Text("نوع القرض: \${group.first().value.loanType} • الهاتف: \${displayInstallmentPhone(group.first().value.phone)}", style = MaterialTheme.typography.bodySmall)
+                                    Text("إجمالي الأقساط: \${allCustomerEntries.size} • المسدد بالكامل: \${allCustomerEntries.count { it.isPaid }} • المسدد جزئيًا: \${allCustomerEntries.count { it.paid > 0.004 && !it.isPaid }}", style = MaterialTheme.typography.bodySmall)
+                                    Text("إجمالي المدفوع: \${money(totalPaid)} ج • المتبقي: \${money(totalRemaining)} ج", style = MaterialTheme.typography.bodySmall)
+                                    Text("المتأخر: \${overdue.size} قسط • \${money(overdue.sumOf { it.remaining })} ج • المستحق الآن: \${money(dueNow.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                    Text("آخر سداد فعلي: \${lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("مدة التأخير: \${overdue.maxOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() } ?: 0} يوم", style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                                     allCustomerIndexed.sortedBy { it.value.dueDate }.forEach { indexedItem ->
                                         val originalIndex = indexedItem.index
@@ -566,9 +568,10 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
         AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, loanType, amount, cycle, firstDate, count ->
             // Manual one-time schedules also produce exactly one installment.
             val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
+            val scheduleId = UUID.randomUUID().toString()
             val generated = (0 until effectiveCount).map { index ->
                 val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(cycleMonths(cycle) * index)
-                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType, scheduleId = UUID.randomUUID().toString())
+                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType, scheduleId = scheduleId)
             }
             entries.addAll(generated)
             saveInstallments(context, entries)
