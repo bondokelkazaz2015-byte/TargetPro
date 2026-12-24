@@ -67,7 +67,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   recordCustomerInteraction(c,name,phone,"تحويل العميل إلى الإنجازات",product+" • "+status)
   return
  }
- val requestedStage=if(status=="مرفوض")"معتذر" else "طلب مقدم"
+ val requestedStage=if(status=="مرفوض")"عميل معتذر" else "طلب مقدم"
  if(index>=0){
   val old=leads[index]
   leads[index]=old.copy(name=name.trim().ifBlank{old.name},phone=phone.ifBlank{old.phone},product=product,stage=requestedStage)
@@ -114,7 +114,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      DropdownMenu(sm,{sm=false}){customerStageChoices.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
       val i=data.indexOfFirst{it.id==lead.id}
       if(stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
-      else if(i>=0){data[i]=lead.copy(stage="معتذر");writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"نقل إلى قائمة العملاء المعتذرين","تم نقل العميل إلى قائمة المعتذرين")}
+      else if(i>=0){data[i]=lead.copy(stage="عميل معتذر");writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"نقل إلى قائمة العملاء المعتذرين","تم نقل العميل إلى قائمة المعتذرين")}
       sm=false
      })}}
      TextButton(onClick={editingLead=lead}){Text("تعديل البيانات")}
