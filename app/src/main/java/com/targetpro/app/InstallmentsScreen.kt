@@ -578,21 +578,30 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                     if (paymentDate == null || validIndices.isEmpty()) {
                         Toast.makeText(context, "راجع تاريخ السداد والأقساط المحددة", Toast.LENGTH_LONG).show()
                     } else {
+                        val updatedEntries = entries.toMutableList()
+                        val auditRows = mutableListOf<InstallmentEntry>()
                         validIndices.forEach { index ->
-                            val current = entries[index]
+                            val current = updatedEntries[index]
                             val remainingNow = current.remaining
                             if (remainingNow > 0.004) {
-                                val updated = current.copy(paid = current.amount, paymentLog = current.paymentLog + "${paymentDate}:سداد كلي ${money(remainingNow)};")
-                                entries[index] = updated
-                                recordAudit(context, "قسط", "${current.customer} • ${current.dueDate}", "سداد جماعي", "المتبقي قبل السداد", money(remainingNow), money(updated.remaining))
-                                recordCustomerInteraction(context, current.customer, current.phone, "سداد قسط جماعي", "${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ السداد $paymentDate • المبلغ ${money(remainingNow)} جنيه")
+                                updatedEntries[index] = current.copy(paid = current.amount, paymentLog = current.paymentLog + "${paymentDate}:سداد كلي ${money(remainingNow)};")
+                                auditRows.add(current)
                             }
                         }
-                        val saved = saveInstallments(context, entries)
-                        if (saved) Toast.makeText(context, "تم تسجيل سداد ${validIndices.size} قسط بتاريخ $paymentDate", Toast.LENGTH_LONG).show()
-                        else Toast.makeText(context, "تعذر حفظ السداد؛ راجع البيانات وحاول مرة أخرى", Toast.LENGTH_LONG).show()
-                        bulkSelectedIndices.clear()
-                        showBulkPayment = false
+                        val saved = saveInstallments(context, updatedEntries)
+                        if (saved) {
+                            entries.clear()
+                            entries.addAll(updatedEntries)
+                            auditRows.forEach { current ->
+                                recordAudit(context, "قسط", "${current.customer} • ${current.dueDate}", "سداد جماعي", "المتبقي قبل السداد", money(current.remaining), "0")
+                                recordCustomerInteraction(context, current.customer, current.phone, "سداد قسط جماعي", "${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ السداد $paymentDate • المبلغ ${money(current.remaining)} جنيه")
+                            }
+                            Toast.makeText(context, "تم تسجيل سداد ${auditRows.size} قسط بتاريخ $paymentDate", Toast.LENGTH_LONG).show()
+                            bulkSelectedIndices.clear()
+                            showBulkPayment = false
+                        } else {
+                            Toast.makeText(context, "تعذر حفظ السداد؛ لم يتم اعتماد أي تغيير. حاول مرة أخرى", Toast.LENGTH_LONG).show()
+                        }
                     }
                 }) { Text("تأكيد السداد الجماعي") }
             },
