@@ -140,7 +140,7 @@ fun searchInstallmentRecords(context: Context, query: String): List<List<String>
     val q = query.trim()
     if (q.isBlank()) return emptyList()
     return loadInstallments(context).filter { r ->
-        listOf(r.customer, r.phone, r.loanType, r.scheduleId, r.dueDate.toString()).any { it.contains(q, true) }
+        listOf(r.customer, r.loanType, r.scheduleId, r.dueDate.toString()).any { it.contains(q, true) } || phoneMatchesSearch(r.phone, q)
     }.sortedBy { it.dueDate }.map { r ->
         listOf(r.customer, r.loanType, r.dueDate.toString(), money(r.remaining), r.phone, r.scheduleId)
     }
