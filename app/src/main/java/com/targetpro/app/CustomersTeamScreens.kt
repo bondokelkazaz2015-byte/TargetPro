@@ -217,7 +217,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val previewInterest=previewSchedule.sumOf{it.second}
  AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()).imePadding()){
   Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
-  Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
+  Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";})}}}
   OutlinedTextField(phone,{phone=normalizeDigits(it);error=""},label={Text("رقم هاتف العميل (إجباري)")},singleLine=true,modifier=Modifier.fillMaxWidth())
   TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار رقم الهاتف من جهات الاتصال")}
 
@@ -262,15 +262,15 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  if(showScheduleQuestion)AlertDialog(onDismissRequest={showScheduleQuestion=false},title={Text("عرض جدول الأقساط؟")},text={Text("هل تريد عرض جدول السداد التقديري بالتواريخ مع أصل القرض والفائدة المتناقصة والرصيد المتبقي؟")},confirmButton={TextButton(onClick={showScheduleQuestion=false;showScheduleTable=true}){Text("عرض الجدول")}},dismissButton={TextButton(onClick={showScheduleQuestion=false}){Text("لاحقًا")}})
  if(showScheduleTable)AlertDialog(onDismissRequest={showScheduleTable=false},title={Text("جدول السداد التقديري")},text={Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState())){
   val firstDue=runCatching{java.time.LocalDate.parse(date).plusMonths(1)}.getOrDefault(java.time.LocalDate.now().plusMonths(1))
-  Text("القرض: \${englishNumber(loanPrincipal)} جنيه • الفائدة: \${englishNumber(annualRateValue)}%")
-  Text("القسط الشهري: \${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold)
+  Text("القرض: ${englishNumber(loanPrincipal)} جنيه • الفائدة: ${englishNumber(annualRateValue)}%")
+  Text("القسط الشهري: ${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold)
   previewSchedule.forEachIndexed{index,row->
-   Text("القسط \${index+1} — \${targetProDisplayDate(firstDue.plusMonths(index.toLong()).toString())}",fontWeight=FontWeight.SemiBold)
-   Text("أصل: \${englishNumber(row.first)} ج • فائدة: \${englishNumber(row.second)} ج")
-   Text("القسط: \${englishNumber(row.first+row.second)} ج • الرصيد المتبقي: \${englishNumber(row.third)} ج")
+   Text("القسط ${index+1} — ${targetProDisplayDate(firstDue.plusMonths(index.toLong()).toString())}",fontWeight=FontWeight.SemiBold)
+   Text("أصل: ${englishNumber(row.first)} ج • فائدة: ${englishNumber(row.second)} ج")
+   Text("القسط: ${englishNumber(row.first+row.second)} ج • الرصيد المتبقي: ${englishNumber(row.third)} ج")
    HorizontalDivider()
   }
-  Text("إجمالي الفائدة: \${englishNumber(previewInterest)} جنيه • إجمالي السداد: \${englishNumber(loanPrincipal+previewInterest)} جنيه",fontWeight=FontWeight.Bold)
+  Text("إجمالي الفائدة: ${englishNumber(previewInterest)} جنيه • إجمالي السداد: ${englishNumber(loanPrincipal+previewInterest)} جنيه",fontWeight=FontWeight.Bold)
  }},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
