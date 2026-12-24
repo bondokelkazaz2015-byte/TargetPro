@@ -83,7 +83,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  val q=query.trim()
  if(q.isBlank()) return emptyList()
  return readLeads(context).filter { lead ->
-  listOf(lead.name,lead.phone,lead.product,lead.stage,lead.note).any { it.contains(q,true) }
+  listOf(lead.name,lead.product,lead.stage,lead.note).any { it.contains(q,true) } || phoneMatchesSearch(lead.phone,q)
  }.map { listOf(it.name,it.phone,it.product,it.stage,it.note) }
 }
 
