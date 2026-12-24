@@ -264,7 +264,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
     val visibleRecords = records.filter { record ->
         (statusFilter == "الكل" || record.status == statusFilter) &&
         (productFilter == "كل المنتجات" || record.product == productFilter) &&
-        (searchQuery.isBlank() || record.customer.contains(searchQuery, true) || record.phone.contains(searchQuery) || record.product.contains(searchQuery, true))
+        (searchQuery.isBlank() || record.customer.contains(searchQuery, true) || phoneMatchesSearch(record.phone, searchQuery) || record.product.contains(searchQuery, true))
     }.let { rows -> when (sortOrder) { "الأقدم" -> rows.sortedBy { it.date }; "العميل" -> rows.sortedBy { it.customer.lowercase() }; else -> rows.sortedByDescending { it.date } } }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
