@@ -150,7 +150,7 @@ fun dashboardInstallmentAlerts(context: Context, daysAhead: Long = 7): List<List
     val today = LocalDate.now()
     val end = today.plusDays(daysAhead.coerceAtLeast(0))
     return loadInstallments(context).filter { !it.isPaid && !it.dueDate.isAfter(end) }
-        .sortedBy { it.dueDate }.take(30).map { item ->
+        .sortedBy { it.dueDate }.map { item ->
             val state = when { item.dueDate.isBefore(today) -> "متأخر"; item.dueDate == today -> "مستحق اليوم"; else -> "قادم" }
             listOf(item.customer, item.phone, item.dueDate.toString(), money(item.remaining), state, item.loanType)
         }
