@@ -65,7 +65,7 @@ fun searchAchievementRecords(context: Context, query: String): List<List<String>
     val q = query.trim()
     if (q.isBlank()) return emptyList()
     return loadAchievementRecords(context).filter { r ->
-        listOf(r.customer, r.phone, r.product, r.status, r.date, r.id).any { it.contains(q, true) }
+        listOf(r.customer, r.product, r.status, r.date, r.id).any { it.contains(q, true) } || phoneMatchesSearch(r.phone, q)
     }.sortedByDescending { it.date }.map { r ->
         listOf(r.customer, r.product, englishNumber(r.amount), r.status, r.date, r.phone)
     }
