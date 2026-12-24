@@ -232,6 +232,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
     var statusFilter by remember { mutableStateOf("الكل") }
     var productFilter by remember { mutableStateOf("كل المنتجات") }
     var productFilterMenu by remember { mutableStateOf(false) }
+    var statusFilterMenu by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf("الأحدث") }
     val listState = rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
@@ -256,8 +257,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
         TargetProListTools(searchQuery, { searchQuery = it }, "ابحث باسم العميل أو الهاتف أو المنتج", onFilterClick = { filterExpanded = !filterExpanded }, sortOptions = listOf("الأحدث", "الأقدم", "العميل"), onSortSelected = { sortOrder = it }, onScrollToTop = { scrollScope.launch { listState.animateScrollToItem(0) } }, onScrollToEnd = { if (visibleRecords.isNotEmpty()) scrollScope.launch { listState.animateScrollToItem(visibleRecords.lastIndex) } })
         if (filterExpanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box { OutlinedButton(onClick = { productFilterMenu = true }) { Text("المنتج: $productFilter", style = MaterialTheme.typography.labelSmall) }; DropdownMenu(expanded = productFilterMenu, onDismissRequest = { productFilterMenu = false }) { (listOf("كل المنتجات") + productsForAchievementFilter(records)).forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { productFilter = choice; productFilterMenu = false }) } } }
-            var statusMenu by remember { mutableStateOf(false) }
-            Box { OutlinedButton(onClick = { statusMenu = true }) { Text("الحالة: $statusFilter", style = MaterialTheme.typography.labelSmall) }; DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) { listOf("الكل", "قيد الإجراء", "تم الصرف", "محقق", "مرفوض").forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { statusFilter = choice; statusMenu = false }) } } }
+            Box { OutlinedButton(onClick = { statusFilterMenu = true }) { Text("الحالة: $statusFilter", style = MaterialTheme.typography.labelSmall) }; DropdownMenu(expanded = statusFilterMenu, onDismissRequest = { statusFilterMenu = false }) { listOf("الكل", "قيد الإجراء", "تم الصرف", "محقق", "مرفوض").forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { statusFilter = choice; statusFilterMenu = false }) } } }
         }
         if (visibleRecords.isEmpty()) {
             Text("لا توجد عمليات مسجلة حتى الآن.", modifier = Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
