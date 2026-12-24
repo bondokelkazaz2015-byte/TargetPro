@@ -327,7 +327,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
             searchQuery.isBlank() || group.any { indexed ->
                 val item = indexed.value
                 item.customer.contains(searchQuery.trim(), ignoreCase = true) ||
-                    item.phone.contains(searchQuery.trim(), ignoreCase = true) ||
+                    phoneMatchesSearch(item.phone, searchQuery) ||
                     item.loanType.contains(searchQuery.trim(), ignoreCase = true)
             }
         }
