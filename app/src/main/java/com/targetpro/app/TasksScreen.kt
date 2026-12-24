@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -45,21 +47,22 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  var editing by remember{mutableStateOf<WorkTask?>(null)}
  var adding by remember{mutableStateOf(false)}
  var showDone by remember{mutableStateOf(false)}
+ var searchQuery by remember{mutableStateOf("")};var filterExpanded by remember{mutableStateOf(false)};var statusFilter by remember{mutableStateOf("الكل")};var sortOrder by remember{mutableStateOf("الأقرب موعدًا")}
+ val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
  var pendingDelete by remember{mutableStateOf<WorkTask?>(null)}
- val shown=tasks.filter{showDone || !it.done}
+ val shown=tasks.filter{(statusFilter=="الكل" || (statusFilter=="مفتوحة" && !it.done) || (statusFilter=="منتهية" && it.done)) && (showDone || !it.done || statusFilter=="منتهية") && (searchQuery.isBlank() || it.title.contains(searchQuery,true) || it.note.contains(searchQuery,true))}.let{rows->when(sortOrder){"العنوان"->rows.sortedBy{it.title.lowercase()};"الأحدث"->rows.reversed();else->rows.sortedBy{it.due.ifBlank{"9999-12-31"}}}}
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("المهام والمتابعة",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("سجل مواعيد المتابعة والطلبات المطلوب استكمالها.")
   if(Build.VERSION.SDK_INT>=33&&!notificationsEnabled){
    OutlinedButton(onClick={notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)},modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text("تفعيل تنبيهات مواعيد المهام")}
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-   Button(onClick={adding=true},modifier=Modifier.weight(1f)){Text("＋ مهمة جديدة")}
-   OutlinedButton(onClick={showDone=!showDone}){Text(if(showDone)"إخفاء المنتهية" else "عرض المنتهية")}
-  }
+  Button(onClick={adding=true},modifier=Modifier.fillMaxWidth().padding(top=8.dp)){Text("＋ مهمة جديدة")}
+  TargetProListTools(searchQuery,{searchQuery=it},"ابحث بعنوان المهمة أو الملاحظات",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الأقرب موعدًا","الأحدث","العنوان"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={if(shown.isNotEmpty())scrollScope.launch{listState.animateScrollToItem(shown.lastIndex)}})
+  if(filterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("الكل","مفتوحة","منتهية").forEach{choice->FilterChip(selected=statusFilter==choice,onClick={statusFilter=choice;showDone=choice!="مفتوحة"},label={Text(choice)})} }
   Text("المفتوحة: ${tasks.count{!it.done}} • المنتهية: ${tasks.count{it.done}}",modifier=Modifier.padding(vertical=8.dp))
   if(shown.isEmpty()) Text("لا توجد مهام في هذا العرض.",color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(12.dp))
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+  LazyColumn(state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
    items(shown,key={it.id}) { task ->
     Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
      Text(task.title,fontWeight=FontWeight.Bold)
