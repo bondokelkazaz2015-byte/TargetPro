@@ -8,6 +8,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -219,6 +220,8 @@ private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  var reportToDate by remember{mutableStateOf(LocalDate.now().toString())}
  var reportScopeMenu by remember{mutableStateOf(false)}
  var reportProductMenu by remember{mutableStateOf(false)}
+ var reportSearchQuery by remember{mutableStateOf("")};var reportFiltersExpanded by remember{mutableStateOf(false)};var reportSortOrder by remember{mutableStateOf("الأحدث")}
+ val reportScrollState=rememberScrollState();val reportScrollScope=rememberCoroutineScope()
 
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;val legacyRate=when(group){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات",null);"بطاقات الائتمان"->prefs.getString("rewardPerMillion_بطاقات الائتمان",null);else->prefs.getString("rewardPerMillion_القروض المضمونة",null)?:prefs.getString("rewardPerMillion_القروض غير المضمونة",null)?:prefs.getString("rewardPerMillion_القروض متناهية الصغر",null)};var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",legacyRate?:defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
  var selectedEmployee by remember{mutableStateOf("كل الموظفين")};var selectedBranch by remember{mutableStateOf("كل الفروع")}
@@ -235,7 +238,8 @@ private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  val parsedReportFrom=runCatching{LocalDate.parse(reportFromDate)}.getOrNull()
  val parsedReportTo=runCatching{LocalDate.parse(reportToDate)}.getOrNull()
  val reportRangeValid=parsedReportFrom!=null&&parsedReportTo!=null&&!parsedReportFrom.isAfter(parsedReportTo)
- val selectedReportRows=if(reportRangeValid) achievementReportRows(c,reportScope,reportProduct,reportFromDate,reportToDate) else emptyList()
+ val allSelectedReportRows=if(reportRangeValid) achievementReportRows(c,reportScope,reportProduct,reportFromDate,reportToDate) else emptyList()
+ val selectedReportRows=allSelectedReportRows.filter{row->reportSearchQuery.isBlank()||row[0].contains(reportSearchQuery,true)||row[1].contains(reportSearchQuery,true)||row[4].contains(reportSearchQuery,true)||row[5].contains(reportSearchQuery,true)}.let{rows->when(reportSortOrder){"الأقدم"->rows.sortedBy{it[3]};"المنتج"->rows.sortedBy{it[0]};else->rows.sortedByDescending{it[3]}}}
  val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c,selectedReportRows).toByteArray(Charsets.UTF_8))};recordAudit(c,"تقرير","CSV","تصدير","الملف","", "TargetPro-Report.csv");Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
  val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri,selectedReportRows);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
  val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri,selectedReportRows);recordAudit(c,"تقرير","XLSX","تصدير","الملف","","TargetPro-Report.xlsx");Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
@@ -246,15 +250,18 @@ private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  val actualIncentive=if(group=="بطاقات الائتمان")actualAmount*rateValue else actualAmount*rateValue/1_000_000.0
  val totalActualIncentive=availableIncentiveGroups.sumOf { g -> val fallback=when(g){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات","5000");"بطاقات الائتمان"->"0";else->prefs.getString("rewardPerMillion_القروض المضمونة",prefs.getString("rewardPerMillion_القروض غير المضمونة",prefs.getString("rewardPerMillion_القروض متناهية الصغر","6000")))};achievedAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch,quarterFilter) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",fallback).orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
  val totalPendingIncentive=availableIncentiveGroups.sumOf { g -> val fallback=when(g){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات","5000");"بطاقات الائتمان"->"0";else->prefs.getString("rewardPerMillion_القروض المضمونة",prefs.getString("rewardPerMillion_القروض غير المضمونة",prefs.getString("rewardPerMillion_القروض متناهية الصغر","6000")))};pendingAmountForIncentiveGroupByAttribution(c,g,selectedEmployee,selectedBranch,quarterFilter) * ((parseLocalizedDouble(prefs.getString("rewardPerMillion_$g",fallback).orEmpty()) ?: 0.0) / (if(g=="بطاقات الائتمان")1.0 else 1_000_000.0)) }
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
+ Column(Modifier.fillMaxSize().verticalScroll(reportScrollState).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+  if(reportFiltersExpanded){
   Text("إعداد التقرير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
   Box{OutlinedButton(onClick={reportScopeMenu=true},Modifier.fillMaxWidth()){Text("نوع التقرير: $reportScope")};DropdownMenu(reportScopeMenu,{reportScopeMenu=false}){listOf("المبيعات","الودائع","كل الأعمال").forEach{option->DropdownMenuItem(text={Text(option)},onClick={reportScope=option;reportProduct="كل المنتجات";reportScopeMenu=false})}}}
   Box{OutlinedButton(onClick={reportProductMenu=true},Modifier.fillMaxWidth()){Text("المنتج: $reportProduct")};DropdownMenu(reportProductMenu,{reportProductMenu=false}){reportProductOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={reportProduct=option;reportProductMenu=false})}}}
   TargetProDatePickerField(reportFromDate,{reportFromDate=it},"من تاريخ الصرف")
   TargetProDatePickerField(reportToDate,{reportToDate=it},"إلى تاريخ الصرف")
   Text(if(reportRangeValid) "عدد العمليات المطابقة: ${selectedReportRows.size} — إجمالي المحقق: ${englishNumber(selectedReportRows.sumOf{it[2].toDoubleOrNull()?:0.0})} جنيه" else "اختر تاريخي بداية ونهاية صحيحين، ويجب ألا يكون تاريخ البداية بعد النهاية.",style=MaterialTheme.typography.bodySmall,color=if(reportRangeValid)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+  TargetProListTools(reportSearchQuery,{reportSearchQuery=it},"ابحث في نتائج التقرير بالمنتج أو العميل",onFilterClick={reportFiltersExpanded=!reportFiltersExpanded},sortOptions=listOf("الأحدث","الأقدم","المنتج"),onSortSelected={reportSortOrder=it},onScrollToTop={reportScrollScope.launch{reportScrollState.animateScrollTo(0)}},onScrollToEnd={reportScrollScope.launch{reportScrollState.animateScrollTo(reportScrollState.maxValue)}})
+  }
   Text("تصدير التقارير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
   Button(onClick={if(reportRangeValid)xlsxLauncher.launch("TargetPro-Report.xlsx")else Toast.makeText(c,"راجع فترة البحث وتأكد من صحة التاريخين",Toast.LENGTH_LONG).show()},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel XLSX")}
   OutlinedButton(onClick={if(reportRangeValid)csvLauncher.launch("TargetPro-Report.csv")else Toast.makeText(c,"راجع فترة البحث وتأكد من صحة التاريخين",Toast.LENGTH_LONG).show()},Modifier.fillMaxWidth()){Text("تصدير CSV")}
