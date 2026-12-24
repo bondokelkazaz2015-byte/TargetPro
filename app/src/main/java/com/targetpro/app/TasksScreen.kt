@@ -33,7 +33,14 @@ fun rescheduleOpenTaskReminders(context: Context) {
 private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," ").replace("\r"," ").replace("\n"," "),it.due.replace("~"," ").replace("\r"," ").replace("\n"," "),it.note.replace("~"," ").replace("\r"," ").replace("\n"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
 }
-@Composable fun TasksScreen() {
+fun searchTaskRecords(context: Context, query: String): List<List<String>> {
+ val q=query.trim()
+ if(q.isBlank()) return emptyList()
+ return readTasks(context).filter { listOf(it.title,it.note,it.due).any { v -> v.contains(q,true) } }
+  .map { listOf(it.title,it.due,it.note,if(it.done)"منتهية" else "مفتوحة") }
+}
+
+@Composable fun TasksScreen(initialSearch:String = "") {
  val c= LocalContext.current
  val tasks= remember { mutableStateListOf<WorkTask>().apply{addAll(readTasks(c))} }
  var notificationsEnabled by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
@@ -47,7 +54,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  var editing by remember{mutableStateOf<WorkTask?>(null)}
  var adding by remember{mutableStateOf(false)}
  var showDone by remember{mutableStateOf(false)}
- var searchQuery by remember{mutableStateOf("")};var filterExpanded by remember{mutableStateOf(false)};var statusFilter by remember{mutableStateOf("الكل")};var sortOrder by remember{mutableStateOf("الأقرب موعدًا")}
+ var searchQuery by remember(initialSearch){mutableStateOf(initialSearch)};var filterExpanded by remember{mutableStateOf(false)};var statusFilter by remember{mutableStateOf("الكل")};var sortOrder by remember{mutableStateOf("الأقرب موعدًا")}
  val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
  var pendingDelete by remember{mutableStateOf<WorkTask?>(null)}
  val shown=tasks.filter{(statusFilter=="الكل" || (statusFilter=="مفتوحة" && !it.done) || (statusFilter=="منتهية" && it.done)) && (searchQuery.isBlank() || it.title.contains(searchQuery,true) || it.note.contains(searchQuery,true))}.let{rows->when(sortOrder){"العنوان"->rows.sortedBy{it.title.lowercase()};"الأحدث"->rows.reversed();else->rows.sortedBy{it.due.ifBlank{"9999-12-31"}}}}
