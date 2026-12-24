@@ -123,13 +123,13 @@ fun addAchievementFromCustomer(
             branch = branch.ifBlank { old.branch }
         )
         records[existingIndex] = updated
-        saveAchievementRecords(context, records)
+        if (!saveAchievementRecords(context, records)) return false
         syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, updated.status)
         return true
     }
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
         installmentAmount, cycle, "", 0, durationMonths, phone.trim(), employee, branch, annualRate))
-    saveAchievementRecords(context, records)
+    if (!saveAchievementRecords(context, records)) return false
     syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
     return true
 }
@@ -363,12 +363,17 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
                 TextButton(onClick = {
                     val index = records.indexOfFirst { it.id == recordId }
                     if (index >= 0) {
-                        records[index] = records[index].copy(status = newStatus)
-                        saveAchievementRecords(context, records)
-                        recordAudit(context,"إنجاز / طلب",record.id,"تغيير الحالة","الحالة",record.status,newStatus,record.employee,record.branch)
-                        syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
-                        recordCustomerInteraction(context, record.customer, record.phone, "تعديل حالة العملية", record.product + " • من الحالة «" + record.status + "» إلى «" + newStatus + "» • المبلغ/العدد: " + englishNumber(record.amount))
-                        Toast.makeText(context, when (newStatus) { "محقق" -> "تم تأكيد الإنجاز"; "تم الصرف" -> "تم الصرف وإضافة الإنجاز تلقائيًا"; else -> "تم رفض الطلب" }, Toast.LENGTH_SHORT).show()
+                        val previous = records[index]
+                        records[index] = previous.copy(status = newStatus)
+                        if (!saveAchievementRecords(context, records)) {
+                            records[index] = previous
+                            Toast.makeText(context, "تعذر حفظ تغيير الحالة؛ لم يتم اعتماد العملية.", Toast.LENGTH_LONG).show()
+                        } else {
+                            recordAudit(context,"إنجاز / طلب",record.id,"تغيير الحالة","الحالة",previous.status,newStatus,record.employee,record.branch)
+                            syncCustomerFromAchievement(context, record.customer, record.phone, record.product, newStatus)
+                            recordCustomerInteraction(context, record.customer, record.phone, "تعديل حالة العملية", record.product + " • من الحالة «" + previous.status + "» إلى «" + newStatus + "» • المبلغ/العدد: " + englishNumber(record.amount))
+                            Toast.makeText(context, when (newStatus) { "محقق" -> "تم تأكيد الإنجاز"; "تم الصرف" -> "تم الصرف وإضافة الإنجاز تلقائيًا"; else -> "تم رفض الطلب" }, Toast.LENGTH_SHORT).show()
+                        }
                     }
                     selectedRecord = null
                     pendingStatus = null
