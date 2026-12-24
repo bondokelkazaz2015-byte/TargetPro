@@ -5,6 +5,8 @@ import android.content.Intent
 import android.util.Base64
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -71,12 +73,17 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
     val context=LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
+    var filterExpanded by remember { mutableStateOf(false) }
+    var entityFilter by remember { mutableStateOf("الكل") }
+    var sortOrder by remember { mutableStateOf("الأحدث") }
+    val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
     val entries=remember(refresh){readAudit(context)}
-    val filtered=entries.filter { query.isBlank() || listOf(it.entity,it.entityId,it.action,it.field,it.oldValue,it.newValue,it.actor,it.branch).any{v->v.contains(query,true)} }
+    val filtered=entries.filter { (entityFilter=="الكل" || it.entity==entityFilter) && (query.isBlank() || listOf(it.entity,it.entityId,it.action,it.field,it.oldValue,it.newValue,it.actor,it.branch).any{v->v.contains(query,true)}) }.let{rows->if(sortOrder=="الأقدم")rows.sortedBy{it.timestamp}else rows.sortedByDescending{it.timestamp}}
     Column(modifier.fillMaxSize().padding(16.dp)) {
         Text("سجل التغييرات",style=MaterialTheme.typography.headlineSmall)
         Text("يسجل العمليات والتعديلات التي تم ربطها بالسجل داخل التطبيق.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(top=10.dp),label={Text("بحث في السجل")},singleLine=true)
+        TargetProListTools(query,{query=it},"ابحث في السجل أو اسم العميل أو نوع التغيير",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الأحدث","الأقدم"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={if(filtered.isNotEmpty())scrollScope.launch{listState.animateScrollToItem(filtered.lastIndex)}})
+        if(filterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){(listOf("الكل")+entries.map{it.entity}.distinct().sorted()).forEach{choice->FilterChip(selected=entityFilter==choice,onClick={entityFilter=choice},label={Text(choice,style=MaterialTheme.typography.labelSmall)})}}
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
             Text("عدد السجلات: ${filtered.size}")
             Row {
@@ -85,7 +92,7 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
             }
         }
         if(filtered.isEmpty()) Text("لا توجد تغييرات مسجلة حتى الآن.",modifier=Modifier.padding(top=16.dp))
-        LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        LazyColumn(state=listState,verticalArrangement=Arrangement.spacedBy(8.dp)) {
             items(filtered,key={it.id}) { e ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
