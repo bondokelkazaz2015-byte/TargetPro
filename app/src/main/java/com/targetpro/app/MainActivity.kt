@@ -178,7 +178,7 @@ private fun TargetProApp() {
                     TextButton(onClick = { showPlanner = false }) { Text("رجوع إلى المزيد") }
                     TargetPlannerScreen()
                 }
-                tab == 0 -> Dashboard(Modifier.padding(padding))
+                tab == 0 -> Dashboard(Modifier.padding(padding), onOpenInstallments = { tab = 3; globalSearchQuery = "" }, onOpenTasks = { tab = 4; showTasks = true; globalSearchQuery = "" })
                 tab == 1 -> AchievementsScreen(Modifier.padding(padding), globalSearchQuery)
                 tab == 2 -> CustomersScreen(Modifier.padding(padding), initialSearch = globalSearchQuery)
                 tab == 3 -> InstallmentsScreen(Modifier.padding(padding), globalSearchQuery)
@@ -274,8 +274,10 @@ private fun TargetProApp() {
 }
 
 @Composable
-private fun Dashboard(modifier: Modifier = Modifier) {
+private fun Dashboard(modifier: Modifier = Modifier, onOpenInstallments: () -> Unit = {}, onOpenTasks: () -> Unit = {}) {
     val context = LocalContext.current
+    val attentionInstallments = remember { dashboardInstallmentAlerts(context) }
+    val attentionTasks = remember { dashboardTaskAlerts(context) }
     val prefs = remember { context.getSharedPreferences("target_pro_targets", android.content.Context.MODE_PRIVATE) }
     val dashboardProducts = remember {
         Products + (prefs.getString("custom_products", "") ?: "").split("\n", "\\n").filter { it.isNotBlank() && it !in Products }
@@ -310,6 +312,26 @@ private fun Dashboard(modifier: Modifier = Modifier) {
             Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج — $periodLabel ${java.time.LocalDate.now().year}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
             TargetProListTools(dashboardSearch,{dashboardSearch=it},"ابحث باسم المنتج",onFilterClick={dashboardFilterExpanded=!dashboardFilterExpanded},sortOptions=listOf("الترتيب الحالي","الاسم","المحقق الأعلى"),onSortSelected={dashboardSort=it},onScrollToTop={dashboardScrollScope.launch{dashboardListState.animateScrollToItem(0)}},onScrollToEnd={dashboardScrollScope.launch{dashboardListState.animateScrollToItem((visibleDashboardProducts.size+1).coerceAtLeast(0))}})
             if(dashboardFilterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("الكل","مسجل","غير مسجل").forEach{choice->FilterChip(selected=dashboardTargetFilter==choice,onClick={dashboardTargetFilter=choice},label={Text(choice)})}}
+        }
+        item {
+            if (attentionInstallments.isNotEmpty() || attentionTasks.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), shape = RoundedCornerShape(16.dp)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("تنبيهات المتابعة", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text("أقساط تحتاج متابعة: ${attentionInstallments.size} • مهام مستحقة: ${attentionTasks.size}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
+                        attentionInstallments.take(3).forEach { row ->
+                            Text("${row[0]} • ${row[4]} • ${row[3]} جنيه • ${targetProDisplayDate(row[2])}", style = MaterialTheme.typography.bodySmall, color = if (row[4] == "متأخر") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 5.dp))
+                        }
+                        attentionTasks.take(3).forEach { row ->
+                            Text("مهمة: ${row[0]} • ${row[3]} • ${targetProDisplayDate(row[1])}", style = MaterialTheme.typography.bodySmall, color = if (row[3] == "متأخرة") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 5.dp))
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (attentionInstallments.isNotEmpty()) OutlinedButton(onClick = onOpenInstallments, modifier = Modifier.weight(1f)) { Text("متابعة الأقساط") }
+                            if (attentionTasks.isNotEmpty()) OutlinedButton(onClick = onOpenTasks, modifier = Modifier.weight(1f)) { Text("متابعة المهام") }
+                        }
+                    }
+                }
+            }
         }
         items(visibleDashboardProducts.size) { index ->
             val product = visibleDashboardProducts[index]
