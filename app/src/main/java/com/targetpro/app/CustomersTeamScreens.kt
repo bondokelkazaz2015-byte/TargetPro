@@ -114,7 +114,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
       if(entry.details.isNotBlank())Text(entry.details,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
 
-     val profileKey = "${lead.id}|${lead.phone}"
+     val profileKey = "${lead.id}|${lead.phone}|${lead.name}"
      val achievementRows = remember(profileKey) { customerAchievementProfileRows(c, lead.name, lead.phone) }
      val installmentRows = remember(profileKey) { customerInstallmentProfileRows(c, lead.name, lead.phone) }
      HorizontalDivider(Modifier.padding(vertical=8.dp))
