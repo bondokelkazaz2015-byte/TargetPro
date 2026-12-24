@@ -57,7 +57,7 @@ fun ProductManagementScreen() {
         }
         Text("المنتجات الأساسية", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
         fixedProducts.forEach { Text("• $it", modifier = Modifier.padding(vertical = 3.dp)) }
-        TargetProListTools(productSearch,{productSearch=it},"ابحث باسم المنتج",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الاسم","الترتيب الحالي"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={scrollScope.launch{listState.animateScrollToItem((visibleCustomProducts.size+visibleArchivedProducts.size).coerceAtLeast(0))}})
+        TargetProListTools(productSearch,{productSearch=it},"ابحث باسم المنتج",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الاسم","الترتيب الحالي"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={scrollScope.launch{listState.animateScrollToItem((visibleCustomProducts.size+visibleArchivedProducts.size-(if(visibleArchivedProducts.isEmpty())1 else 0)).coerceAtLeast(0))}})
         if(filterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("الكل","النشطة فقط","المخفية فقط").forEach{choice->FilterChip(selected=productFilter==choice,onClick={productFilter=choice},label={Text(choice)})}}
         Text("المنتجات المخصصة", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
         if (visibleCustomProducts.isEmpty() && visibleArchivedProducts.isEmpty()) Text("لا توجد منتجات مطابقة للبحث أو الفلتر.", color = MaterialTheme.colorScheme.onSurfaceVariant)
