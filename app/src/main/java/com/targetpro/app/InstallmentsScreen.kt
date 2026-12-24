@@ -300,6 +300,9 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
     var showAdd by remember { mutableStateOf(false) }
     var partialIndex by remember { mutableIntStateOf(-1) }
     var fullPaymentIndex by remember { mutableIntStateOf(-1) }
+    val bulkSelectedIndices = remember { mutableStateListOf<Int>() }
+    var showBulkPayment by remember { mutableStateOf(false) }
+    var bulkPaymentDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
     var editPhoneIndex by remember { mutableIntStateOf(-1) }
     var statusFilter by remember { mutableStateOf("الكل") }
     var loanFilter by remember { mutableStateOf("كل أنواع القروض") }
@@ -461,6 +464,22 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                     Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج • المستحق الآن: ${money(dueNow.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     Text("آخر سداد فعلي: " + (lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"), style = MaterialTheme.typography.bodySmall)
                                     Text("مدة التأخير: ${overdue.maxOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() } ?: 0} يوم", style = MaterialTheme.typography.bodySmall)
+                                    val openScheduleIndices = allCustomerIndexed.filter { !it.value.isPaid }.map { it.index }
+                                    val selectedScheduleIndices = openScheduleIndices.filter { it in bulkSelectedIndices }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text("تحديد الأقساط غير مكتملة السداد (${openScheduleIndices.size})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        TextButton(onClick = {
+                                            if (selectedScheduleIndices.size == openScheduleIndices.size) bulkSelectedIndices.removeAll(openScheduleIndices.toSet())
+                                            else openScheduleIndices.forEach { if (it !in bulkSelectedIndices) bulkSelectedIndices.add(it) }
+                                        }, enabled = openScheduleIndices.isNotEmpty()) { Text(if (selectedScheduleIndices.size == openScheduleIndices.size) "إلغاء التحديد" else "تحديد الكل") }
+                                    }
+                                    if (selectedScheduleIndices.isNotEmpty()) {
+                                        val selectedTotal = selectedScheduleIndices.sumOf { entries[it].remaining }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                            Text("${selectedScheduleIndices.size} قسط محدد • ${money(selectedTotal)} جنيه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                            Button(onClick = { bulkPaymentDate = LocalDate.now().format(installmentDateFormat); showBulkPayment = true }) { Text("سداد المحدد") }
+                                        }
+                                    }
                                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                                     allCustomerIndexed.sortedBy { it.value.dueDate }.forEach { indexedItem ->
                                         val originalIndex = indexedItem.index
@@ -474,8 +493,11 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                         }
                                         Card(colors = CardDefaults.cardColors(containerColor = rowColor), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                                             Column(Modifier.padding(8.dp)) {
-                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                    Text("قسط ${item.number} من ${item.total}", fontWeight = FontWeight.SemiBold)
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                                        if (!item.isPaid) androidx.compose.material3.Checkbox(checked = originalIndex in bulkSelectedIndices, onCheckedChange = { checked -> if (checked) { if (originalIndex !in bulkSelectedIndices) bulkSelectedIndices.add(originalIndex) } else bulkSelectedIndices.remove(originalIndex) })
+                                                        Text("قسط ${item.number} من ${item.total}", fontWeight = FontWeight.SemiBold)
+                                                    }
                                                     Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
                                                 }
                                                 Text("القسط: ${money(item.amount)} ج • أصل: ${money(item.principalAmount)} ج • فائدة: ${money(item.interestAmount)} ج")
@@ -533,6 +555,49 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
             }
             editPhoneIndex = -1
         })
+    }
+
+    if (showBulkPayment && bulkSelectedIndices.isNotEmpty()) {
+        val validIndices = bulkSelectedIndices.filter { it in entries.indices && !entries[it].isPaid }
+        val totalRemaining = validIndices.sumOf { entries[it].remaining }
+        AlertDialog(
+            onDismissRequest = { showBulkPayment = false },
+            title = { Text("تأكيد السداد الجماعي") },
+            text = {
+                Column {
+                    Text("العميل: ${validIndices.firstOrNull()?.let { entries[it].customer }.orEmpty()}", fontWeight = FontWeight.Bold)
+                    Text("عدد الأقساط: ${validIndices.size}")
+                    Text("إجمالي المتبقي المطلوب سداده: ${money(totalRemaining)} جنيه")
+                    TargetProDatePickerField(bulkPaymentDate, { bulkPaymentDate = it }, "تاريخ السداد الفعلي")
+                    Text("سيتم سداد المتبقي فقط من كل قسط، مع الاحتفاظ بسجلات السداد السابقة.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val paymentDate = runCatching { LocalDate.parse(bulkPaymentDate, installmentDateFormat) }.getOrNull()
+                    if (paymentDate == null || validIndices.isEmpty()) {
+                        Toast.makeText(context, "راجع تاريخ السداد والأقساط المحددة", Toast.LENGTH_LONG).show()
+                    } else {
+                        validIndices.forEach { index ->
+                            val current = entries[index]
+                            val remainingNow = current.remaining
+                            if (remainingNow > 0.004) {
+                                val updated = current.copy(paid = current.amount, paymentLog = current.paymentLog + "${paymentDate}:سداد كلي ${money(remainingNow)};")
+                                entries[index] = updated
+                                recordAudit(context, "قسط", "${current.customer} • ${current.dueDate}", "سداد جماعي", "المتبقي قبل السداد", money(remainingNow), money(updated.remaining))
+                                recordCustomerInteraction(context, current.customer, current.phone, "سداد قسط جماعي", "${current.loanType} • القسط ${current.number} من ${current.total} • تاريخ السداد $paymentDate • المبلغ ${money(remainingNow)} جنيه")
+                            }
+                        }
+                        val saved = saveInstallments(context, entries)
+                        if (saved) Toast.makeText(context, "تم تسجيل سداد ${validIndices.size} قسط بتاريخ $paymentDate", Toast.LENGTH_LONG).show()
+                        else Toast.makeText(context, "تعذر حفظ السداد؛ راجع البيانات وحاول مرة أخرى", Toast.LENGTH_LONG).show()
+                        bulkSelectedIndices.clear()
+                        showBulkPayment = false
+                    }
+                }) { Text("تأكيد السداد الجماعي") }
+            },
+            dismissButton = { TextButton(onClick = { showBulkPayment = false }) { Text("إلغاء") } }
+        )
     }
 
     if (fullPaymentIndex >= 0 && fullPaymentIndex < entries.size) {
