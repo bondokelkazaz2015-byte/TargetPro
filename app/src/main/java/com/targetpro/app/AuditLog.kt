@@ -94,7 +94,7 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
                         if(e.field.isNotBlank()) Text("الحقل: ${e.field}")
                         if(e.oldValue.isNotBlank() || e.newValue.isNotBlank()) Text("من: ${e.oldValue.ifBlank{"—"}}  ←  إلى: ${e.newValue.ifBlank{"—"}}")
                         if(e.actor.isNotBlank() || e.branch.isNotBlank()) Text("الموظف: ${e.actor.ifBlank{"غير محدد"}} • الفرع: ${e.branch.ifBlank{"غير محدد"}}")
-                        Text(SimpleDateFormat("yyyy/MM/dd  hh:mm a",Locale("ar")).format(Date(e.timestamp)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(SimpleDateFormat("d MMMM yyyy  hh:mm a",Locale("ar","EG")).format(Date(e.timestamp)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
