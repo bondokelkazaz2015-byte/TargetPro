@@ -93,7 +93,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
  var filterExpanded by remember{mutableStateOf(false)};var sortOrder by remember{mutableStateOf("الأحدث")}
  val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
- val shown=data.filter{(if(showExcusedOnly)it.stage in listOf("معتذر","عميل معتذر") else it.stage !in listOf("معتذر","عميل معتذر"))&&(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}.let{rows->when(sortOrder){"الاسم"->rows.sortedBy{it.name.lowercase()};"المرحلة"->rows.sortedBy{it.stage};else->rows.reversed()}}
+ val shown=data.filter{(if(showExcusedOnly)it.stage in listOf("معتذر","عميل معتذر") else it.stage !in listOf("معتذر","عميل معتذر"))&&(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||phoneMatchesSearch(it.phone,search))}.let{rows->when(sortOrder){"الاسم"->rows.sortedBy{it.name.lowercase()};"المرحلة"->rows.sortedBy{it.stage};else->rows.reversed()}}
  Column(modifier.fillMaxSize().padding(horizontal=16.dp).padding(top=24.dp,bottom=12.dp)){
   Text(if(showExcusedOnly)"عملاء معتذرون" else "إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text(if(showExcusedOnly)"قائمة العملاء الذين اعتذروا، محفوظة للرجوع إليها." else "متابعة العميل من أول فرصة وحتى تحويله إلى الإنجازات.")
