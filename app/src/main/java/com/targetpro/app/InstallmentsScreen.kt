@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -256,6 +257,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     var searchQuery by remember { mutableStateOf("") }
     var filterExpanded by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
     val alphabet = listOf("ا","أ","إ","آ","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي")
     val filteredGroups = entries.withIndex()
         .filter { indexed ->
@@ -304,8 +306,8 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(horizontal = 10.dp).padding(top = 8.dp, bottom = 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            IconButton(onClick = { listState.animateScrollToItem(0) }) { Text("⇧", style = MaterialTheme.typography.titleLarge) }
-            IconButton(onClick = { listState.animateScrollToItem((filteredGroups.size - 1).coerceAtLeast(0)) }, enabled = filteredGroups.isNotEmpty()) { Text("⇩", style = MaterialTheme.typography.titleLarge) }
+            IconButton(onClick = { scrollScope.launch { listState.animateScrollToItem(0) } }) { Text("⇧", style = MaterialTheme.typography.titleLarge) }
+            IconButton(onClick = { scrollScope.launch { listState.animateScrollToItem((filteredGroups.size - 1).coerceAtLeast(0)) } }, enabled = filteredGroups.isNotEmpty()) { Text("⇩", style = MaterialTheme.typography.titleLarge) }
             Box {
                 IconButton(onClick = { sortMenu = true }) { Text("⇅", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -387,7 +389,11 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                 LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(filteredGroups, key = { group -> group.first().index }) { group ->
                         val customer = group.first().value.customer
-                        val customerEntries = group.map { it.value }
+                        val allCustomerIndexed = entries.withIndex().filter { indexed ->
+                            indexed.value.customer.trim().equals(customer.trim(), ignoreCase = true) &&
+                                phoneDigits(indexed.value.phone).takeLast(10) == phoneDigits(group.first().value.phone).takeLast(10)
+                        }
+                        val customerEntries = allCustomerIndexed.map { it.value }
                         val allCustomerEntries = entries.filter {
                             it.customer.trim().equals(customer.trim(), ignoreCase = true) &&
                                 phoneDigits(it.phone).takeLast(10) == phoneDigits(group.first().value.phone).takeLast(10)
@@ -424,8 +430,9 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                 }
                                 if (expanded) {
                                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                                    customerEntries.sortedBy { it.dueDate }.forEach { item ->
-                                        val originalIndex = entries.indexOfFirst { it === item || (it.customer == item.customer && it.phone == item.phone && it.dueDate == item.dueDate && it.number == item.number && it.loanType == item.loanType) }
+                                    allCustomerIndexed.sortedBy { it.value.dueDate }.forEach { indexedItem ->
+                                        val originalIndex = indexedItem.index
+                                        val item = indexedItem.value
                                         val isNext = nextDue != null && item.dueDate == nextDue.dueDate && item.number == nextDue.number && item.loanType == nextDue.loanType
                                         val isLastPaid = paidEntries.maxByOrNull { it.dueDate }?.let { it.dueDate == item.dueDate && it.number == item.number && it.loanType == item.loanType } == true
                                         val rowColor = when {
@@ -474,7 +481,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                     alphabet.forEach { letter ->
                         val target = alphabetIndex[letter]
                         if (target != null) {
-                            Text(letter, modifier = Modifier.clickable { listState.animateScrollToItem(target) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(letter, modifier = Modifier.clickable { scrollScope.launch { listState.animateScrollToItem(target) } }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
