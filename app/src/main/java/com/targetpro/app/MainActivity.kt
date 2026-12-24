@@ -163,7 +163,8 @@ private fun TargetProApp() {
                 tab == 2 -> CustomersScreen(Modifier.padding(padding))
                 tab == 3 -> InstallmentsScreen(Modifier.padding(padding))
                 else -> Column(Modifier.padding(padding).padding(18.dp).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
-                    Text("المزيد", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("المزيد", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text("إدارة المستهدفات", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                     Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
@@ -174,6 +175,7 @@ private fun TargetProApp() {
                         Spacer(Modifier.width(10.dp))
                         Text("إعداد المستهدفات وتوزيع الأرباع والشهور")
                     }
+                    Text("التقارير والمتابعة", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                     Button(onClick = { showReports = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Assessment, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
@@ -184,11 +186,13 @@ private fun TargetProApp() {
                         Spacer(Modifier.width(10.dp))
                         Text("المهام والمتابعة")
                     }
+                    Text("إدارة العملاء", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                     Button(onClick = { showExcusedCustomers = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.People, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("عملاء معتذرون")
                     }
+                    Text("البيانات والأمان", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                     Button(onClick = { showBackup = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Backup, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
