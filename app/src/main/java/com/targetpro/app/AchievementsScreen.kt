@@ -90,7 +90,7 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
 fun addAchievementFromCustomer(
     context: Context, product: String, customer: String, phone: String, amount: Double,
     status: String, operationDate: String, durationMonths: Int, cycle: String, installmentAmount: Double,
-    employee: String = "", branch: String = ""
+    employee: String = "", branch: String = "", annualRate: Double = -1.0
 ): Boolean {
     val records = loadAchievementRecords(context).toMutableList()
     val normalizedPhone = normalizeDigits(phone).filter { it.isDigit() }.takeLast(10)
@@ -114,6 +114,7 @@ fun addAchievementFromCustomer(
             installmentAmount = installmentAmount,
             installmentCycle = cycle,
             loanDurationMonths = durationMonths,
+            annualInterestRate = if (annualRate >= 0.0) annualRate else old.annualInterestRate,
             employee = employee.ifBlank { old.employee },
             branch = branch.ifBlank { old.branch }
         )
@@ -123,7 +124,7 @@ fun addAchievementFromCustomer(
         return true
     }
     records.add(AchievementRecord(UUID.randomUUID().toString(), product, customer.trim(), amount, status, operationDate,
-        installmentAmount, cycle, "", 0, durationMonths, phone.trim(), employee, branch))
+        installmentAmount, cycle, "", 0, durationMonths, phone.trim(), employee, branch, annualRate))
     saveAchievementRecords(context, records)
     syncCustomerFromAchievement(context, customer.trim(), phone.trim(), product, status)
     return true
