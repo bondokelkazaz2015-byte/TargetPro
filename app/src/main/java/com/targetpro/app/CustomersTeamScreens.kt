@@ -79,9 +79,17 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  writeLeads(c,leads)
  recordCustomerInteraction(c,name,phone,"تحديث حالة العميل",product+" • "+status)
 }
-@Composable fun CustomersScreen(modifier: Modifier = Modifier, showExcusedOnly:Boolean = false){
+fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
+ val q=query.trim()
+ if(q.isBlank()) return emptyList()
+ return readLeads(context).filter { lead ->
+  listOf(lead.name,lead.phone,lead.product,lead.stage,lead.note).any { it.contains(q,true) }
+ }.map { listOf(it.name,it.phone,it.product,it.stage,it.note) }
+}
+
+@Composable fun CustomersScreen(modifier: Modifier = Modifier, showExcusedOnly:Boolean = false, initialSearch:String = ""){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
- var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
+ var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember(initialSearch){mutableStateOf(initialSearch)};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
  var filterExpanded by remember{mutableStateOf(false)};var sortOrder by remember{mutableStateOf("الأحدث")}
  val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
