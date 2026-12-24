@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
@@ -490,6 +491,30 @@ private fun AddAchievementDialog(
 
 
 @Composable
+private fun LoanScheduleTableRow(cells: List<String>, header: Boolean) {
+    val widths = listOf(64.dp, 142.dp, 132.dp, 126.dp, 116.dp, 104.dp, 132.dp)
+    Row(
+        Modifier.width(816.dp).background(
+            if (header) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+            RoundedCornerShape(if (header) 8.dp else 0.dp)
+        ).padding(vertical = 9.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        cells.forEachIndexed { index, value ->
+            Text(
+                value,
+                modifier = Modifier.width(widths[index]).padding(horizontal = 5.dp),
+                style = if (header) MaterialTheme.typography.labelMedium else MaterialTheme.typography.bodySmall,
+                fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+                color = if (header) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2
+            )
+        }
+    }
+    if (!header) HorizontalDivider()
+}
+
+@Composable
 private fun DisbursementScheduleDialog(
     record: AchievementRecord,
     onDismiss: () -> Unit,
@@ -582,16 +607,35 @@ private fun DisbursementScheduleDialog(
         title = { Text("جدول السداد التفصيلي") },
         text = {
             Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-                Text("القرض: ${englishNumber(principalAmount)} جنيه • الفائدة السنوية: ${englishNumber(annualRate)}%")
-                Text("القسط الشهري: ${englishNumber(calculatedPayment)} جنيه", fontWeight = FontWeight.Bold)
-                schedulePreview.forEachIndexed { index, row ->
-                    val dueDate = runCatching { LocalDate.parse(firstDate).plusMonths(index.toLong()) }.getOrNull()
-                    Text("القسط ${index + 1} — ${dueDate?.let { targetProDisplayDate(it.toString()) } ?: "—"}", fontWeight = FontWeight.SemiBold)
-                    Text("أصل القرض: ${englishNumber(row.first)} ج • الفائدة: ${englishNumber(row.second)} ج")
-                    Text("القسط: ${englishNumber(row.first + row.second)} ج • الرصيد المتبقي: ${englishNumber(row.third)} ج", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    HorizontalDivider()
+                Text("ملخص التمويل", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                Text("أصل القرض: ${englishNumber(principalAmount)} جنيه")
+                Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
+                Text("مدة السداد: ${durationMonths} شهر • القسط الشهري: ${englishNumber(calculatedPayment)} جنيه", fontWeight = FontWeight.Bold)
+                Text("إجمالي الفوائد: ${englishNumber(totalInterestPreview)} جنيه • إجمالي السداد: ${englishNumber(principalAmount + totalInterestPreview)} جنيه")
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                Text("جدول السداد — اسحب أفقيًا لرؤية باقي الأعمدة ورأسيًا للوصول لكل الأقساط", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    LoanScheduleTableRow(
+                        listOf("القسط", "تاريخ الاستحقاق", "الرصيد الافتتاحي", "القسط الشهري", "أصل القسط", "الفائدة", "الرصيد المتبقي"),
+                        header = true
+                    )
+                    schedulePreview.forEachIndexed { index, row ->
+                        val dueDate = runCatching { LocalDate.parse(firstDate).plusMonths(index.toLong()) }.getOrNull()
+                        val openingBalance = if (index == 0) principalAmount else schedulePreview[index - 1].third
+                        LoanScheduleTableRow(
+                            listOf(
+                                (index + 1).toString(),
+                                dueDate?.let { targetProDisplayDate(it.toString()) } ?: "—",
+                                englishNumber(openingBalance),
+                                englishNumber(row.first + row.second),
+                                englishNumber(row.first),
+                                englishNumber(row.second),
+                                englishNumber(row.third)
+                            ),
+                            header = false
+                        )
+                    }
                 }
-                Text("إجمالي الفائدة: ${englishNumber(totalInterestPreview)} جنيه • إجمالي السداد: ${englishNumber(principalAmount + totalInterestPreview)} جنيه", fontWeight = FontWeight.Bold)
             }
         },
         confirmButton = { TextButton(onClick = { showScheduleTable = false }) { Text("إغلاق") } }
