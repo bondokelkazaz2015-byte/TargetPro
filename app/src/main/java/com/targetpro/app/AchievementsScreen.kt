@@ -628,7 +628,7 @@ private fun DisbursementScheduleDialog(
                     }
                 } else {
                     Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
-                    (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate((if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)).toString())} — ${englishNumber(amount)} جنيه") }
+                    (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate(date.plusMonths(n.toLong()).toString())} — ${englishNumber(amount)} جنيه") }
                 }
                 if (date.isBefore(paidDate)) Text("تنبيه: تاريخ أول قسط يسبق تاريخ الصرف المختار؛ راجع التاريخين قبل التأكيد.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
                 Text("راجع مبلغ القرض والمدة والفائدة والتواريخ، ولن يتم اعتماد الصرف إلا بعد التأكيد النهائي.", modifier = Modifier.padding(top = 8.dp))
