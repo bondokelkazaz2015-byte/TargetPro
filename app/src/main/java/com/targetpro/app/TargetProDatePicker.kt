@@ -19,11 +19,24 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val targetProArabicDateFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("ar", "EG"))
+
+/** Formats stored dates for every user-facing date label without changing persisted values. */
+fun targetProDisplayDate(value: String, storageFormat: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE): String {
+    val clean = value.trim()
+    if (clean.isBlank()) return ""
+    val date = runCatching { LocalDate.parse(clean, storageFormat) }.getOrNull()
+        ?: runCatching { LocalDate.parse(clean) }.getOrNull()
+        ?: runCatching { LocalDate.parse(clean, DateTimeFormatter.ofPattern("dd/MM/yyyy")) }.getOrNull()
+        ?: runCatching { LocalDate.parse(clean, DateTimeFormatter.ofPattern("d/M/yyyy")) }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(clean).toLocalDate() }.getOrNull()
+    return date?.format(targetProArabicDateFormatter) ?: clean
+}
 
 /**
  * Shared calendar date field. Values stay in the app's existing storage format;
@@ -47,6 +60,7 @@ fun TargetProDatePickerField(
     val initialMillis = (selectedDate ?: LocalDate.now())
         .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    androidx.compose.runtime.LaunchedEffect(initialMillis) { datePickerState.selectedDateMillis = initialMillis }
     val displayDate = selectedDate?.format(targetProArabicDateFormatter) ?: "اختر التاريخ"
 
     OutlinedButton(onClick = { showPicker = true }, modifier = modifier.fillMaxWidth()) {
