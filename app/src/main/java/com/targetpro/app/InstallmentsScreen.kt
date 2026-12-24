@@ -507,7 +507,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                         installmentCycles.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; if (option == "دفعة واحدة") count = "1"; cycleMenu = false }) }
                     }
                 }
-                OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ أول قسط (YYYY-MM-DD)") }, singleLine = true)
+                TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ أول قسط")
                 if (cycle != "دفعة واحدة") OutlinedTextField(count, { count = normalizeDigits(it); error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
                 Text("يمكن إضافة العملاء الحاليين أو القدامى، واختيار رقمهم مباشرة من جهات الاتصال.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -522,7 +522,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                     customer.isBlank() -> error = "اكتب اسم العميل."
                     phone.isBlank() -> error = "اختر رقم الهاتف أو اكتبه."
                     parsedAmount == null || parsedAmount <= 0 -> error = "أدخل مبلغ قسط صحيحًا."
-                    parsedDate == null -> error = "اكتب التاريخ بصيغة YYYY-MM-DD."
+                    parsedDate == null -> error = "اختر تاريخ أول قسط من التقويم."
                     parsedCount == null || parsedCount !in 1..600 -> error = "عدد الأقساط يجب أن يكون من 1 إلى 600."
                     else -> confirmSave = true
                 }
