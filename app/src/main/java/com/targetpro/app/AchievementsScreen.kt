@@ -239,7 +239,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
                             }
                             Text(record.customer)
                             Text(if (record.product == "العملاء الجدد") "عدد العملاء: ${englishNumber(record.amount)}" else if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
-                            Text("التاريخ: ${record.date}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("التاريخ: ${targetProDisplayDate(record.date)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (record.product in approvalProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
                                 OutlinedButton(onClick = { selectedRecord = record.id; if (record.product in loanProducts) showDisbursementForm = true else pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(if (record.product == "بطاقات الائتمان") "تأكيد إصدار البطاقة" else "تسجيل تم الصرف") }
                             }
@@ -521,11 +521,11 @@ private fun DisbursementScheduleDialog(
                 Text("مدة القرض: $durationMonths شهر")
                 Text("مبلغ القسط: ${englishNumber(amount)} جنيه")
                 Text("الدورية: $cycle")
-                Text("تاريخ الصرف الفعلي: $paidDate")
-                Text("بداية أول قسط: $date")
+                Text("تاريخ الصرف الفعلي: ${targetProDisplayDate(paidDate.toString())}")
+                Text("بداية أول قسط: ${targetProDisplayDate(date.toString())}")
                 Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
                 Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
-                (0 until count).forEach { n -> Text("القسط ${n + 1}: ${if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)} — ${englishNumber(amount)} جنيه") }
+                (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate((if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)).toString())} — ${englishNumber(amount)} جنيه") }
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
             confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim(), durationMonths, paidDate) }) { Text("تأكيد الصرف والحفظ") } },
