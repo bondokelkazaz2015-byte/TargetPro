@@ -210,7 +210,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   TextButton(onClick={contactPicker.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))},modifier=Modifier.fillMaxWidth()){Text("اختيار رقم الهاتف من جهات الاتصال")}
 
   OutlinedTextField(amountText,{amountText=normalizeDigits(it);error=""},label={Text(if(isCount)"عدد الحسابات / البطاقات" else "قيمة المحقق بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
-  OutlinedTextField(date,{date=normalizeDigits(it);error=""},label={Text("تاريخ العملية (YYYY-MM-DD)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  TargetProDatePickerField(date,{date=it;error=""},"تاريخ العملية")
   if(isLoan){
    OutlinedTextField(duration,{duration=normalizeDigits(it).filter{ch->ch.isDigit()};error=""},label={Text("مدة القرض بالشهور")},singleLine=true,modifier=Modifier.fillMaxWidth())
    Box{OutlinedButton(onClick={cycleMenu=true},modifier=Modifier.fillMaxWidth()){Text("دورية القسط: $cycle")};DropdownMenu(cycleMenu,{cycleMenu=false}){listOf("شهري","ربع سنوي","نصف سنوي","سنوي","دفعة واحدة").forEach{v->DropdownMenuItem(text={Text(v)},onClick={cycle=v;cycleMenu=false})}}}
@@ -225,7 +225,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    phone.isBlank()||digits.length !in 10..15->error="أدخل رقم هاتف صحيحًا للعميل."
    a==null||a<=0->error="أدخل قيمة محقق صحيحة أكبر من صفر."
    isCount&&a%1.0!=0.0->error="العدد يجب أن يكون صحيحًا بدون كسور."
-   runCatching{java.time.LocalDate.parse(date)}.isFailure->error="أدخل تاريخًا صحيحًا بصيغة YYYY-MM-DD."
+   runCatching{java.time.LocalDate.parse(date)}.isFailure->error="اختر تاريخ العملية من التقويم."
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
    isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
