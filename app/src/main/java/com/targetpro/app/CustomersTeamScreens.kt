@@ -113,6 +113,25 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
       Text("• ${targetProDisplayDate(entry.date) + entry.date.substringAfter('T', "").let { if (it.isNotBlank()) " $it" else "" }} — ${entry.event}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
       if(entry.details.isNotBlank())Text(entry.details,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
+
+     val profileKey = "${lead.id}|${lead.phone}"
+     val achievementRows = remember(profileKey) { customerAchievementProfileRows(c, lead.name, lead.phone) }
+     val installmentRows = remember(profileKey) { customerInstallmentProfileRows(c, lead.name, lead.phone) }
+     HorizontalDivider(Modifier.padding(vertical=8.dp))
+     Text("ملف العمليات والتمويل",fontWeight=FontWeight.Bold)
+     if(achievementRows.isEmpty()) Text("لا توجد عمليات أو طلبات مسجلة لهذا العميل.",style=MaterialTheme.typography.bodySmall)
+     else achievementRows.forEach { row ->
+      Text("${row[1]} • ${row[2]} • ${row[3]} • ${targetProDisplayDate(row[4])}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
+      if(row[5].isNotBlank()) Text("رقم ربط القرض: ${row[5].take(8)}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
+     Text("جداول الأقساط",fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=6.dp))
+     if(installmentRows.isEmpty()) Text("لا يوجد جدول أقساط مسجل لهذا العميل.",style=MaterialTheme.typography.bodySmall)
+     else installmentRows.forEach { row ->
+      val linked = row[0].isNotBlank() && achievementRows.any { it[0] == row[0] }
+      Text("${row[1]} • ${row[2]} قسط • المسدد ${row[3]} • المدفوع ${row[4]} ج • المتبقي ${row[5]} ج",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
+      Text(if(row[6].isBlank()) "اكتمل السداد" else "القسط القادم: ${row[7]} ج • ${targetProDisplayDate(row[6])}",style=MaterialTheme.typography.bodySmall)
+      Text(if(linked) "مرتبط بطلب القرض المسجل" else "جدول مستقل / سجل قديم غير مربوط بمعرّف قرض",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     }
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
      DropdownMenu(sm,{sm=false}){customerStageChoices.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
