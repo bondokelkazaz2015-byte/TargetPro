@@ -4,6 +4,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -36,6 +38,14 @@ fun ProductManagementScreen() {
     var restoreName by remember { mutableStateOf<String?>(null) }
     var pendingName by remember { mutableStateOf<String?>(null) }
     var confirmEditorSave by remember { mutableStateOf(false) }
+    var productSearch by remember { mutableStateOf("") }
+    var filterExpanded by remember { mutableStateOf(false) }
+    var productFilter by remember { mutableStateOf("الكل") }
+    var sortOrder by remember { mutableStateOf("الاسم") }
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+    val visibleCustomProducts = customProducts.filter { productFilter != "المخفية فقط" && (productSearch.isBlank() || it.contains(productSearch, true)) }.let { if (sortOrder == "الاسم") it.sortedBy { value -> value.lowercase() } else it }
+    val visibleArchivedProducts = archivedProducts.filter { productFilter != "النشطة فقط" && (productSearch.isBlank() || it.contains(productSearch, true)) }.let { if (sortOrder == "الاسم") it.sortedBy { value -> value.lowercase() } else it }
 
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Text("إدارة المنتجات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
@@ -47,10 +57,12 @@ fun ProductManagementScreen() {
         }
         Text("المنتجات الأساسية", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
         fixedProducts.forEach { Text("• $it", modifier = Modifier.padding(vertical = 3.dp)) }
+        TargetProListTools(productSearch,{productSearch=it},"ابحث باسم المنتج",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الاسم","الترتيب الحالي"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={scrollScope.launch{listState.animateScrollToItem((visibleCustomProducts.size+visibleArchivedProducts.size).coerceAtLeast(0))}})
+        if(filterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("الكل","النشطة فقط","المخفية فقط").forEach{choice->FilterChip(selected=productFilter==choice,onClick={productFilter=choice},label={Text(choice)})}}
         Text("المنتجات المخصصة", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
-        if (customProducts.isEmpty()) Text("لم تضف منتجات مخصصة حتى الآن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(customProducts, key = { it }) { item ->
+        if (visibleCustomProducts.isEmpty() && visibleArchivedProducts.isEmpty()) Text("لا توجد منتجات مطابقة للبحث أو الفلتر.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(state=listState,verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(visibleCustomProducts, key = { it }) { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(item, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -63,9 +75,9 @@ fun ProductManagementScreen() {
                     }
                 }
             }
-            if (archivedProducts.isNotEmpty()) {
+            if (visibleArchivedProducts.isNotEmpty()) {
                 item { Text("المنتجات المخفية (بياناتها وتقاريرها محفوظة)", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 14.dp)) }
-                items(archivedProducts, key = { "archived_$it" }) { item ->
+                items(visibleArchivedProducts, key = { "archived_$it" }) { item ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(item, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
