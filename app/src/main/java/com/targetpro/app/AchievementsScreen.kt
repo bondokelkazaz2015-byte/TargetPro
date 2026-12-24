@@ -332,7 +332,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
                 val previous = records[index]
-                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths, loanScheduleId = record.id)
+                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths, loanScheduleId = record.id, phone = phone)
                 records[index] = updated
                 if (!saveAchievementRecords(context, records)) {
                     records[index] = previous
