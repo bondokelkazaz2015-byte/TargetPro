@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,6 +48,12 @@ fun TargetPlannerScreen() {
     var monthlyOverrides by remember { mutableStateOf<List<String>?>(null) }
     var statusRefresh by remember { mutableIntStateOf(0) }
     var pendingSaveAction by remember { mutableStateOf("") }
+    var productSearch by remember { mutableStateOf("") }
+    var productFilterExpanded by remember { mutableStateOf(false) }
+    var productStatusFilter by remember { mutableStateOf("الكل") }
+    var productSortOrder by remember { mutableStateOf("الترتيب الحالي") }
+    val plannerScrollState = rememberScrollState()
+    val plannerScrollScope = rememberCoroutineScope()
 
     LaunchedEffect(product) {
         val p = "product_$product:"
@@ -102,14 +109,20 @@ fun TargetPlannerScreen() {
     val savedStatuses = remember(products.toList(), statusRefresh) {
         products.map { item -> item to prefs.contains("product_$item:amount") }
     }
+    val visibleProducts = products.filter { item ->
+        (productSearch.isBlank() || item.contains(productSearch, true)) &&
+        (productStatusFilter == "الكل" || (productStatusFilter == "مسجل" && prefs.contains("product_$item:amount")) || (productStatusFilter == "غير مسجل" && !prefs.contains("product_$item:amount")))
+    }.let { rows -> when(productSortOrder) { "الاسم" -> rows.sortedBy { it.lowercase() }; "المسجل أولًا" -> rows.sortedByDescending { prefs.contains("product_$it:amount") }; else -> rows } }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(plannerScrollState).padding(16.dp)) {
         Text("إعداد المستهدفات", fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Text("حدد نقطة البداية لكل منتج، وسنحسب السنوي والأرباع والشهور تلقائيًا.", modifier = Modifier.padding(top = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("حدد نقطة البداية لكل منتج، وسنحسب السنوي والأرباع والشهور تلقائيًا.", modifier = Modifier.padding(top = 6.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TargetProListTools(productSearch, { productSearch = it }, "ابحث باسم المنتج", onFilterClick = { productFilterExpanded = !productFilterExpanded }, sortOptions = listOf("الترتيب الحالي", "الاسم", "المسجل أولًا"), onSortSelected = { productSortOrder = it }, onScrollToTop = { plannerScrollScope.launch { plannerScrollState.animateScrollTo(0) } }, onScrollToEnd = { plannerScrollScope.launch { plannerScrollState.animateScrollTo(plannerScrollState.maxValue) } })
+        if (productFilterExpanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("الكل", "مسجل", "غير مسجل").forEach { choice -> FilterChip(selected = productStatusFilter == choice, onClick = { productStatusFilter = choice }, label = { Text(choice) }) } }
         Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp)) {
                 Text("حالة تسجيل المستهدفات: ${savedStatuses.count { it.second }} من ${savedStatuses.size}", fontWeight = FontWeight.Bold)
-                savedStatuses.forEach { (item, saved) ->
+                savedStatuses.filter { it.first in visibleProducts }.forEach { (item, saved) ->
                     Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(item, modifier = Modifier.weight(1f))
                         if (saved) {
@@ -123,7 +136,7 @@ fun TargetPlannerScreen() {
         }
         Spacer(Modifier.height(12.dp))
         Text("اختر المنتج لتسجيل مستهدفه", fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-        products.chunked(2).forEach { rowProducts ->
+        visibleProducts.chunked(2).forEach { rowProducts ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 rowProducts.forEach { item ->
                     Button(onClick = { product = item }, modifier = Modifier.weight(1f),
