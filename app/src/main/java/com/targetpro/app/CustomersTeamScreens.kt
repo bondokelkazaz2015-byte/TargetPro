@@ -130,11 +130,11 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  if(add) LeadDialog(null,{add=false}){n,p,pr,no->data.add(Lead(UUID.randomUUID().toString(),n,p,pr,stages[0],no));writeLeads(c,data);recordCustomerInteraction(c,n,p,"إضافة عميل محتمل","تم إنشاء سجل العميل.");add=false;Toast.makeText(c,"تم حفظ العميل",Toast.LENGTH_SHORT).show()}
  editingLead?.let{lead->LeadDialog(lead,{editingLead=null}){n,p,pr,no->val i=data.indexOfFirst{it.id==lead.id};if(i>=0){data[i]=lead.copy(name=n,phone=p,product=pr,note=no);writeLeads(c,data);recordCustomerInteraction(c,n,p,"تعديل بيانات العميل","تم تحديث بيانات العميل أو المنتج أو الملاحظات.")};editingLead=null;Toast.makeText(c,"تم تحديث بيانات العميل",Toast.LENGTH_SHORT).show()}}
  conversionLead?.let{lead->
-  LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment,employee,branch->
+  LeadConversionDialog(lead,conversionStage,{conversionLead=null}){product,phone,amount,date,duration,cycle,installment,annualRate,employee,branch->
    val loan=product in listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
    val card=product=="بطاقات الائتمان"
    val status=if(conversionStage=="عميل حالي"&&!loan&&!card)"محقق" else "قيد الإجراء"
-   val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment,employee,branch)
+   val ok=addAchievementFromCustomer(c,product,lead.name,phone,amount,status,date,duration,cycle,installment,employee,branch,annualRate)
    if(ok){
     recordCustomerInteraction(c,lead.name,phone,"تسجيل عملية من العميل","$product • القيمة/العدد: ${englishNumber(amount)} • تاريخ العملية: $date • المرحلة: $conversionStage")
     val index=data.indexOfFirst{it.id==lead.id}
@@ -176,7 +176,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  }},confirmButton={TextButton(onClick={if(n.isBlank())err="اكتب اسم العميل." else save(n.trim(),p.trim(),pr,no.trim())}){Text("حفظ")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
 }
 
-@Composable private fun LeadConversionDialog(lead:Lead,stage:String,close:()->Unit,save:(String,String,Double,String,Int,String,Double,String,String)->Unit){
+@Composable private fun LeadConversionDialog(lead:Lead,stage:String,close:()->Unit,save:(String,String,Double,String,Int,String,Double,Double,String,String)->Unit){
  val context=LocalContext.current
  val prefs=remember{context.getSharedPreferences("target_pro_targets",Context.MODE_PRIVATE)}
  val custom=(prefs.getString("custom_products","").orEmpty().split("\n","\\n").filter{it.isNotBlank()})
@@ -188,10 +188,10 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  var amountText by rememberSaveable(lead.id){mutableStateOf("")}
  var date by rememberSaveable(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
  var duration by rememberSaveable(lead.id){mutableStateOf("12")}
- var cycle by rememberSaveable(lead.id){mutableStateOf("شهري")}
- var installment by rememberSaveable(lead.id){mutableStateOf("")}
+ var annualRateText by rememberSaveable(lead.id){mutableStateOf("0")}
+ var showScheduleQuestion by remember{mutableStateOf(false)}
+ var showScheduleTable by remember{mutableStateOf(false)}
  var productMenu by remember{mutableStateOf(false)}
- var cycleMenu by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
  var confirm by remember{mutableStateOf(false)}
  val contactPicker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
@@ -207,6 +207,14 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  val loans=listOf("القروض الزراعية","القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
  val isLoan=product in loans
  val isCount=product=="العملاء الجدد"||product=="بطاقات الائتمان"
+ val loanPrincipal=parseLocalizedDouble(amountText)?:0.0
+ val loanMonths=parseLocalizedInt(duration)?:0
+ val annualRateValue=parseLocalizedDouble(annualRateText)?:-1.0
+ val monthlyRate=annualRateValue/1200.0
+ val calculatedInstallment=if(isLoan&&loanPrincipal>0&&loanMonths>0&&annualRateValue in 0.0..100.0){if(monthlyRate==0.0)loanPrincipal/loanMonths else loanPrincipal*monthlyRate/(1.0-Math.pow(1.0+monthlyRate,-loanMonths.toDouble()))}else 0.0
+ var previewBalance=loanPrincipal
+ val previewSchedule=(0 until loanMonths.coerceIn(0,600)).map{index->val interest=previewBalance*monthlyRate;val principalPart=if(index==loanMonths-1)previewBalance else (calculatedInstallment-interest).coerceAtMost(previewBalance);previewBalance=(previewBalance-principalPart).coerceAtLeast(0.0);Triple(principalPart,interest,previewBalance)}
+ val previewInterest=previewSchedule.sumOf{it.second}
  AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()).imePadding()){
   Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";installment=""})}}}
@@ -217,22 +225,22 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
   TargetProDatePickerField(date,{date=it;error=""},"تاريخ العملية")
   if(isLoan){
    OutlinedTextField(duration,{duration=normalizeDigits(it).filter{ch->ch.isDigit()};error=""},label={Text("مدة القرض بالشهور")},singleLine=true,modifier=Modifier.fillMaxWidth())
-   Box{OutlinedButton(onClick={cycleMenu=true},modifier=Modifier.fillMaxWidth()){Text("دورية القسط: $cycle")};DropdownMenu(cycleMenu,{cycleMenu=false}){listOf("شهري","ربع سنوي","نصف سنوي","سنوي","دفعة واحدة").forEach{v->DropdownMenuItem(text={Text(v)},onClick={cycle=v;cycleMenu=false})}}}
-   OutlinedTextField(installment,{installment=normalizeDigits(it);error=""},label={Text("مبلغ القسط الواحد بالجنيه")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   OutlinedTextField(annualRateText,{annualRateText=normalizeDigits(it);error=""},label={Text("معدل الفائدة السنوي المتناقص (%)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+   Text("القسط الشهري الثابت المحسوب: ${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary,modifier=Modifier.fillMaxWidth().clickable{showScheduleQuestion=true}.padding(vertical=8.dp))
+   Text("اضغط على مبلغ القسط لعرض جدول الأقساط التقديري بالتواريخ وأصل القرض والفائدة والرصيد المتبقي.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
   }
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={
   val a=parseLocalizedDouble(amountText);val d=parseLocalizedInt(duration)
   val digits=phone.filter{it.isDigit()}
-  val months=when(cycle){"ربع سنوي"->3;"نصف سنوي"->6;"سنوي"->12;else->1}
   when{
    phone.isBlank()||digits.length !in 10..15->error="أدخل رقم هاتف صحيحًا للعميل."
    a==null||a<=0->error="أدخل قيمة محقق صحيحة أكبر من صفر."
    isCount&&a%1.0!=0.0->error="العدد يجب أن يكون صحيحًا بدون كسور."
    runCatching{java.time.LocalDate.parse(date)}.isFailure->error="اختر تاريخ العملية من التقويم."
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
-   isLoan&&(parseLocalizedDouble(installment)==null||(parseLocalizedDouble(installment)?:0.0)<=0)->error="أدخل مبلغ قسط صحيحًا."
-   isLoan&&cycle!="دفعة واحدة"&&d!!%months!=0->error="مدة القرض يجب أن تقبل القسمة على دورية القسط."
+   isLoan&&(annualRateValue !in 0.0..100.0)->error="أدخل معدل فائدة سنوي صحيحًا من 0 إلى 100%."
+   isLoan&&calculatedInstallment<=0.0->error="تعذر حساب القسط؛ راجع مبلغ القرض والفائدة والمدة."
    else->confirm=true
   }
  }){Text("مراجعة وتأكيد البيانات")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
@@ -246,10 +254,24 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    Text("المحقق: ${englishNumber(confirmedAmount)} ${if(isCount)"عدد" else "جنيه"}")
    Text("الهاتف: $phone")
    Text("تاريخ العملية: ${targetProDisplayDate(date)}")
-   if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("دورية القسط: $cycle");Text("مبلغ القسط: ${englishNumber(parseLocalizedDouble(installment)?:0.0)} جنيه")}
+   if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRateValue)}%");Text("القسط الشهري الثابت: ${englishNumber(calculatedInstallment)} جنيه")}
    Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
-  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)(parseLocalizedDouble(installment)?:0.0) else 0.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
+  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)"شهري" else "",if(isLoan)calculatedInstallment else 0.0,if(isLoan)annualRateValue else -1.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
  }
+
+ if(showScheduleQuestion)AlertDialog(onDismissRequest={showScheduleQuestion=false},title={Text("عرض جدول الأقساط؟")},text={Text("هل تريد عرض جدول السداد التقديري بالتواريخ مع أصل القرض والفائدة المتناقصة والرصيد المتبقي؟")},confirmButton={TextButton(onClick={showScheduleQuestion=false;showScheduleTable=true}){Text("عرض الجدول")}},dismissButton={TextButton(onClick={showScheduleQuestion=false}){Text("لاحقًا")}})
+ if(showScheduleTable)AlertDialog(onDismissRequest={showScheduleTable=false},title={Text("جدول السداد التقديري")},text={Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState())){
+  val firstDue=runCatching{java.time.LocalDate.parse(date).plusMonths(1)}.getOrDefault(java.time.LocalDate.now().plusMonths(1))
+  Text("القرض: \${englishNumber(loanPrincipal)} جنيه • الفائدة: \${englishNumber(annualRateValue)}%")
+  Text("القسط الشهري: \${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold)
+  previewSchedule.forEachIndexed{index,row->
+   Text("القسط \${index+1} — \${targetProDisplayDate(firstDue.plusMonths(index.toLong()).toString())}",fontWeight=FontWeight.SemiBold)
+   Text("أصل: \${englishNumber(row.first)} ج • فائدة: \${englishNumber(row.second)} ج")
+   Text("القسط: \${englishNumber(row.first+row.second)} ج • الرصيد المتبقي: \${englishNumber(row.third)} ج")
+   HorizontalDivider()
+  }
+  Text("إجمالي الفائدة: \${englishNumber(previewInterest)} جنيه • إجمالي السداد: \${englishNumber(loanPrincipal+previewInterest)} جنيه",fontWeight=FontWeight.Bold)
+ }},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
