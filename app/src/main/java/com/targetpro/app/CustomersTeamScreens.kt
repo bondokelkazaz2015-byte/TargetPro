@@ -22,7 +22,11 @@ import androidx.compose.ui.unit.dp
 import java.util.UUID
 
 private data class Lead(val id:String,val name:String,val phone:String,val product:String,val stage:String,val note:String)
-private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد التنفيذ","طلب مقدم","عميل حالي","معتذر")
+private val stages=listOf("عميل محتمل","تم التواصل","مستندات قيد التنفيذ","طلب مقدم","عميل حالي","معتذر","عميل معتذر")
+private val customerStageChoices=listOf("عميل حالي","عميل معتذر")
+private fun canonicalCustomerPhone(value:String):String { var d=normalizeDigits(value).filter{it.isDigit()}; if(d.startsWith("0020"))d=d.drop(4) else if(d.startsWith("20"))d=d.drop(2); if(d.startsWith("0"))d=d.drop(1); return d }
+private fun displayCustomerPhone(value:String):String { val d=normalizeDigits(value).filter{it.isDigit()}; val local=canonicalCustomerPhone(d); return when { local.length==10 && local.startsWith("1")->"0"+local.take(2)+" "+local.substring(2,6)+" "+local.takeLast(4); d.startsWith("0020")||d.startsWith("20")->"+20 "+local.take(2)+" "+local.substring(2,6)+" "+local.takeLast(4); d.length==11 && d.startsWith("01")->d.take(3)+" "+d.substring(3,7)+" "+d.takeLast(4); else->d.chunked(4).joinToString(" ") } }
+private fun whatsappDigits(value:String):String { val local=canonicalCustomerPhone(value); return if(local.length==10 && local.startsWith("1"))"20"+local else normalizeDigits(value).filter{it.isDigit()} }
 private fun readLeads(c:Context)=c.getSharedPreferences("target_pro_crm",0).getString("leads","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Lead(p[0],p[1],p[2],p[3],if(p[4]=="مستندات قيد الاستكمال")"مستندات قيد التنفيذ" else p[4],p[5])else null}.toList()
 private fun writeLeads(c:Context,x:List<Lead>){c.getSharedPreferences("target_pro_crm",0).edit().putString("leads",x.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}).apply()}
 
@@ -83,23 +87,28 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  recordCustomerInteraction(c,name,phone,"تحديث حالة العميل","$product • $status")
 }
 
-@Composable fun CustomersScreen(modifier: Modifier = Modifier){
+@Composable fun CustomersScreen(modifier: Modifier = Modifier, showExcusedOnly:Boolean = false){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
  var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
  var conversionLead by remember{mutableStateOf<Lead?>(null)};var conversionStage by remember{mutableStateOf("")}
- val shown=data.filter{(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
+ val shown=data.filter{(if(showExcusedOnly)it.stage in listOf("معتذر","عميل معتذر") else it.stage !in listOf("معتذر","عميل معتذر"))&&(filter=="الكل"||it.stage==filter)&&(search.isBlank()||it.name.contains(search,true)||it.phone.contains(search))}
  Column(modifier.fillMaxSize().padding(horizontal=16.dp).padding(top=24.dp,bottom=12.dp)){
-  Text("إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
-  Text("متابعة العميل من أول فرصة وحتى تحويله إلى عميل حالي.")
-  Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
+  Text(if(showExcusedOnly)"عملاء معتذرون" else "إدارة العملاء والفرص",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+  Text(if(showExcusedOnly)"قائمة العملاء الذين اعتذروا، محفوظة للرجوع إليها." else "متابعة العميل من أول فرصة وحتى تحويله إلى الإنجازات.")
+  if(!showExcusedOnly)Button(onClick={add=true},Modifier.fillMaxWidth().padding(top=10.dp)){Text("＋ إضافة عميل / فرصة")}
   OutlinedTextField(search,{search=it},label={Text("بحث بالاسم أو رقم الهاتف")},modifier=Modifier.fillMaxWidth(),singleLine=true)
   Box{OutlinedButton(onClick={menu=true}){Text("المرحلة: $filter ▾")};DropdownMenu(menu,{menu=false}){(listOf("الكل")+stages).forEach{s->DropdownMenuItem(text={Text(s)},onClick={filter=s;menu=false})}}}
-  Text("إجمالي العملاء: ${data.size}   •   العملاء الحاليون: ${data.count{it.stage=="عميل حالي"}}",Modifier.padding(vertical=8.dp))
+  Text(if(showExcusedOnly)"عدد العملاء المعتذرين: "+shown.size else "إجمالي العملاء: "+data.count{it.stage !in listOf("معتذر","عميل معتذر")}+"   •   العملاء الحاليون: "+data.count{it.stage=="عميل حالي"},Modifier.padding(vertical=8.dp))
   LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){items(shown,key={it.id}){lead->
    Card(Modifier.fillMaxWidth().clickable{expanded=if(expanded==lead.id)"" else lead.id}){Column(Modifier.padding(12.dp)){
     Text(lead.name,fontWeight=FontWeight.Bold);Text("${lead.product} • ${lead.stage}")
     if(expanded==lead.id){
-     Text("الهاتف: ${lead.phone}");if(lead.note.isNotBlank())Text("ملاحظات: ${lead.note}")
+     Text("الهاتف: "+displayCustomerPhone(lead.phone))
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+      OutlinedButton(enabled=lead.phone.isNotBlank(),onClick={runCatching{c.startActivity(Intent(Intent.ACTION_DIAL,android.net.Uri.parse("tel:"+normalizeDigits(lead.phone).filter{it.isDigit()})))}},modifier=Modifier.weight(1f)){Text("اتصال")}
+      OutlinedButton(enabled=whatsappDigits(lead.phone).length>=10,onClick={runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://wa.me/"+whatsappDigits(lead.phone))))}},modifier=Modifier.weight(1f)){Text("واتساب")}
+     }
+     if(lead.note.isNotBlank())Text("ملاحظات: "+lead.note)
      val history=remember(lead.id){mutableStateListOf<CustomerInteraction>().apply{addAll(readCustomerInteractions(c,lead))}}
      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
       Text("سجل تعاملات العميل",fontWeight=FontWeight.Bold)
@@ -112,10 +121,10 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      }
      var sm by remember(lead.id){mutableStateOf(false)}
      OutlinedButton(onClick={sm=true},Modifier.fillMaxWidth()){Text("تحديث مرحلة العميل")}
-     DropdownMenu(sm,{sm=false}){stages.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
+     DropdownMenu(sm,{sm=false}){customerStageChoices.forEach{stage->DropdownMenuItem(text={Text(stage)},onClick={
       val i=data.indexOfFirst{it.id==lead.id}
-      if(stage=="مستندات قيد التنفيذ"||stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
-      else if(i>=0){data[i]=lead.copy(stage=stage);writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"تغيير مرحلة العميل","${lead.stage} ← $stage")}
+      if(stage=="عميل حالي"){conversionLead=lead;conversionStage=stage}
+      else if(i>=0){data[i]=lead.copy(stage="معتذر");writeLeads(c,data);recordCustomerInteraction(c,lead.name,lead.phone,"نقل إلى قائمة العملاء المعتذرين","تم نقل العميل إلى قائمة المعتذرين")}
       sm=false
      })}}
      TextButton(onClick={editingLead=lead}){Text("تعديل البيانات")}
@@ -135,8 +144,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
    if(ok){
     recordCustomerInteraction(c,lead.name,phone,"تسجيل عملية من العميل","$product • القيمة/العدد: ${englishNumber(amount)} • تاريخ العملية: $date • المرحلة: $conversionStage")
     val index=data.indexOfFirst{it.id==lead.id}
-    val actualStage=if(conversionStage=="عميل حالي"&&(loan||card))"طلب مقدم" else conversionStage
-    if(index>=0){data[index]=lead.copy(phone=phone,product=product,stage=actualStage);writeLeads(c,data)}
+    if(index>=0){data.removeAll{it.id==lead.id};writeLeads(c,data)}
     Toast.makeText(c,if(loan||card)"تم تسجيل الطلب في الإنجازات، وسيصبح العميل حاليًا بعد تأكيد الصرف/الإصدار." else if(status=="محقق")"تم تسجيل الإنجاز وتحويل العميل إلى عميل حالي." else "تم تسجيل العملية كقيد الإجراء في الإنجازات.",Toast.LENGTH_LONG).show()
     conversionLead=null
    }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
