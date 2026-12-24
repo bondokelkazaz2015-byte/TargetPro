@@ -281,7 +281,7 @@ private fun pickPhone(context: Context, uri: Uri): Pair<String, String>? {
 }
 
 @Composable
-fun InstallmentsScreen(modifier: Modifier = Modifier) {
+fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = "") {
     val context = LocalContext.current
     val entries = remember { mutableStateListOf<InstallmentEntry>().apply { addAll(loadInstallments(context)) } }
     var notificationsAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) }
@@ -310,7 +310,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
 
     val month = try { YearMonth.parse(selectedMonth) } catch (_: Exception) { YearMonth.now() }
 
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(initialSearch) { mutableStateOf(initialSearch) }
     var filterExpanded by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
