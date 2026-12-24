@@ -106,7 +106,7 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
      }
      if(history.isEmpty())Text("لا توجد تعاملات مسجلة بعد.",style=MaterialTheme.typography.bodySmall)
      else history.take(8).forEach{entry->
-      Text("• ${entry.date.replace('T',' ')} — ${entry.event}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
+      Text("• ${targetProDisplayDate(entry.date) + entry.date.substringAfter('T', "").let { if (it.isNotBlank()) " $it" else "" }} — ${entry.event}",style=MaterialTheme.typography.bodySmall,fontWeight=FontWeight.SemiBold)
       if(entry.details.isNotBlank())Text(entry.details,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
      }
      var sm by remember(lead.id){mutableStateOf(false)}
