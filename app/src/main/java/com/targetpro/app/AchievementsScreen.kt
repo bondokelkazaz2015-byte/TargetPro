@@ -497,8 +497,8 @@ private fun DisbursementScheduleDialog(
     var annualRateText by remember(record.id) { mutableStateOf(record.annualInterestRate.coerceAtLeast(0.0).toString()) }
     var phoneText by remember(record.id) { mutableStateOf(record.phone) }
     var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
-    var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.ifBlank { "شهري" }) }
-    var cycleMenu by remember { mutableStateOf(false) }
+    var cycle by remember(record.id) { mutableStateOf("شهري") }
+    val monthsPerInstallment = 1
     val suggestedDisbursementDate = runCatching { LocalDate.parse(record.date) }.getOrDefault(LocalDate.now())
     var disbursementDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.toString()) }
     var firstDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.plusMonths(1).toString()) }
