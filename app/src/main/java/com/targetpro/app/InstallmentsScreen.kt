@@ -40,6 +40,42 @@ private data class InstallmentEntry(
     val isPaid: Boolean get() = remaining < 0.005
 }
 
+private data class InstallmentArrearsSummary(
+    val dueAmount: Double,
+    val overdueCount: Int,
+    val daysLate: Int
+)
+
+private fun installmentArrearsFor(
+    entries: List<InstallmentEntry>,
+    item: InstallmentEntry,
+    today: LocalDate
+): InstallmentArrearsSummary {
+    val sameSchedule = entries.filter {
+        it.customer.trim() == item.customer.trim() &&
+            phoneDigits(it.phone).takeLast(10) == phoneDigits(item.phone).takeLast(10) &&
+            it.loanType == item.loanType &&
+            it.total == item.total &&
+            !it.isPaid &&
+            !it.dueDate.isAfter(today)
+    }
+    val overdue = sameSchedule.filter { it.dueDate.isBefore(today) }
+    val oldestOverdue = overdue.minOfOrNull { it.dueDate }
+    return InstallmentArrearsSummary(
+        dueAmount = sameSchedule.sumOf { it.remaining },
+        overdueCount = overdue.size,
+        daysLate = oldestOverdue?.let { ChronoUnit.DAYS.between(it, today).toInt() } ?: 0
+    )
+}
+
+private fun displayInstallmentPhone(value: String): String {
+    var digits = phoneDigits(value)
+    if (digits.startsWith("0020")) digits = digits.drop(4)
+    else if (digits.startsWith("20")) digits = digits.drop(2)
+    if (digits.startsWith("0")) digits = digits.drop(1)
+    return if (digits.length == 10 && digits.startsWith("1")) "0$digits" else phoneDigits(value)
+}
+
 private val installmentDateFormat = DateTimeFormatter.ISO_LOCAL_DATE
 private val installmentCycles = listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي", "دفعة واحدة")
 private val installmentLoanTypes = listOf("القروض المضمنة", "القروض غير المضمنة", "القروض الزراعية", "القروض متناهية الصغر")
@@ -164,6 +200,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { rescheduleOpenInstallmentReminders(context) }
     val today = LocalDate.now()
     var selectedMonth by remember { mutableStateOf(YearMonth.now().toString()) }
+    var allMonths by remember { mutableStateOf(true) }
     var selectedYearText by remember { mutableStateOf(YearMonth.now().year.toString()) }
     var selectedMonthNumber by remember { mutableIntStateOf(YearMonth.now().monthValue) }
     var monthMenu by remember { mutableStateOf(false) }
@@ -174,7 +211,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     var editPhoneIndex by remember { mutableIntStateOf(-1) }
     var statusFilter by remember { mutableStateOf("الكل") }
     var loanFilter by remember { mutableStateOf("كل أنواع القروض") }
-    var sortOrder by remember { mutableStateOf("الأقدم استحقاقًا") }
+    var sortOrder by remember { mutableStateOf("المتأخرون أولًا") }
     var statusMenu by remember { mutableStateOf(false) }
     var loanMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -183,29 +220,39 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     val visible = entries.withIndex().filter { indexed ->
         val item = indexed.value
         item.loanType in installmentLoanTypes &&
-            YearMonth.from(item.dueDate) == month &&
+            (allMonths || YearMonth.from(item.dueDate) == month) &&
             when (statusFilter) {
                 "لم يتم السداد" -> item.paid <= 0.004
                 "تم السداد جزئيًا" -> item.paid > 0.004 && !item.isPaid
                 "تم السداد كليًا" -> item.isPaid
-                else -> !item.isPaid
+                else -> true
             } &&
             (loanFilter == "كل أنواع القروض" || item.loanType == loanFilter)
     }.let { list ->
         when (sortOrder) {
-            "أكبر مبلغ متبقٍ" -> list.sortedByDescending { it.value.remaining }
+            "أكبر مبلغ متبقٍ" -> list.sortedByDescending { installmentArrearsFor(entries, it.value, today).dueAmount }
             "نوع القرض" -> list.sortedWith(compareBy<IndexedValue<InstallmentEntry>> { it.value.loanType }.thenBy { it.value.dueDate })
-            else -> list.sortedBy { it.value.dueDate }
+            "الأقدم استحقاقًا" -> list.sortedBy { it.value.dueDate }
+            else -> list.sortedWith(
+                compareByDescending<IndexedValue<InstallmentEntry>> { installmentArrearsFor(entries, it.value, today).overdueCount > 0 }
+                    .thenByDescending { installmentArrearsFor(entries, it.value, today).daysLate }
+                    .thenBy { it.value.dueDate }
+            )
         }
     }
     val overdueCount = visible.count { it.value.dueDate.isBefore(today) }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
         Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("استخدم الفلاتر لعرض الأقساط النشطة أو المسددة بالكامل.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+        Text("يعرض كل العملاء وجداولهم افتراضيًا، مع تقديم المتأخرين وإظهار إجمالي المستحقات المتراكمة.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
         if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed) {
             OutlinedButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text("تفعيل تنبيهات الأقساط المستحقة والمتأخرة")
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { allMonths = !allMonths }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (allMonths) "عرض كل الشهور والعملاء" else "تصفية حسب الشهر المحدد")
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -249,7 +296,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
         Box(Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("ترتيب: $sortOrder") }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                listOf("الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
+                listOf("المتأخرون أولًا", "الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
                     DropdownMenuItem(text = { Text(option) }, onClick = { sortOrder = option; sortMenu = false })
                 }
             }
@@ -272,7 +319,17 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(item.customer, fontWeight = FontWeight.Bold)
+                                    Text("الهاتف: ${displayInstallmentPhone(item.phone)}", style = MaterialTheme.typography.bodySmall)
                                     Text("القسط: ${money(item.amount)} جنيه", style = MaterialTheme.typography.bodySmall)
+                                    val arrears = installmentArrearsFor(entries, item, today)
+                                    if (arrears.dueAmount > 0.004) {
+                                        Text("إجمالي المستحق حتى اليوم: ${money(arrears.dueAmount)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+                                        if (arrears.overdueCount > 0) {
+                                            Text("متأخر في ${arrears.overdueCount} قسط • ${arrears.daysLate} يوم", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                        } else {
+                                            Text("مستحق اليوم", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
                                 }
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                                     Text("${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
@@ -281,7 +338,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                             }
                             if (expanded) {
                                 HorizontalDivider(Modifier.padding(vertical = 7.dp))
-                                Text("الهاتف: ${item.phone}")
+                                Text("الهاتف: ${displayInstallmentPhone(item.phone)}")
                                 Text("نوع القرض: ${item.loanType}")
                                 Text("القسط ${item.number} من ${item.total}")
                                 Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
