@@ -10,6 +10,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Sort
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -47,11 +55,11 @@ fun TargetProListTools(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onScrollToTop) { Text("⇧", style = MaterialTheme.typography.titleMedium) }
-            IconButton(onClick = onScrollToEnd) { Text("⇩", style = MaterialTheme.typography.titleMedium) }
+            IconButton(onClick = onScrollToTop) { Icon(Icons.Default.ArrowUpward, contentDescription = "الانتقال لأول القائمة", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onClick = onScrollToEnd) { Icon(Icons.Default.ArrowDownward, contentDescription = "الانتقال لآخر القائمة", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (sortOptions.isNotEmpty()) {
                 androidx.compose.foundation.layout.Box {
-                    IconButton(onClick = { sortMenuOpen = true }) { Text("⇅", style = MaterialTheme.typography.titleMedium) }
+                    IconButton(onClick = { sortMenuOpen = true }) { Icon(Icons.Default.Sort, contentDescription = "ترتيب", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                     DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
                         sortOptions.forEach { option ->
                             DropdownMenuItem(text = { Text(option) }, onClick = {
@@ -62,12 +70,12 @@ fun TargetProListTools(
                     }
                 }
             }
-            IconButton(onClick = onFilterClick) { Text("⚙", style = MaterialTheme.typography.titleMedium) }
+            IconButton(onClick = onFilterClick) { Icon(Icons.Default.FilterList, contentDescription = "فلترة", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             IconButton(onClick = {
                 searchOpen = !searchOpen
                 if (!searchOpen) onSearchQueryChange("")
-            }) { Text("⌕", style = MaterialTheme.typography.headlineSmall) }
-            if (addAction != null) IconButton(onClick = addAction) { Text("＋", style = MaterialTheme.typography.titleMedium) }
+            }) { Icon(Icons.Default.Search, contentDescription = "بحث", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (addAction != null) IconButton(onClick = addAction) { Icon(Icons.Default.Add, contentDescription = "إضافة", tint = MaterialTheme.colorScheme.primary) }
         }
         if (searchOpen) {
             OutlinedTextField(
