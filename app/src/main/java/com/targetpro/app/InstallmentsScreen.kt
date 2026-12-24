@@ -146,12 +146,13 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
     }
 }
 
-private fun saveInstallments(context: Context, entries: List<InstallmentEntry>) {
+private fun saveInstallments(context: Context, entries: List<InstallmentEntry>): Boolean {
     val raw = entries.joinToString("\n") {
         "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.principalAmount}~${it.interestAmount}~${it.openingBalance}"
     }
-    context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).apply()
-    syncInstallmentReminders(context, entries)
+    val saved = context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).edit().putString("entries", raw).commit()
+    if (saved) syncInstallmentReminders(context, entries)
+    return saved
 }
 
 fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone: String, loanType: String, installmentAmount: Double, cycle: String, firstDate: LocalDate, count: Int) {
@@ -170,8 +171,8 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
 fun createDisbursedAmortizingInstallmentSchedule(
     context: Context, customer: String, phone: String, loanType: String,
     principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int
-) {
-    if (principal <= 0.0 || months !in 1..600 || annualRatePercent !in 0.0..100.0) return
+): Boolean {
+    if (principal <= 0.0 || months !in 1..600 || annualRatePercent !in 0.0..100.0) return false
     val rate = annualRatePercent / 1200.0
     val payment = if (rate == 0.0) principal / months else {
         val factor = Math.pow(1.0 + rate, -months.toDouble())
@@ -194,7 +195,7 @@ fun createDisbursedAmortizingInstallmentSchedule(
     }
     val entries = loadInstallments(context).toMutableList()
     entries.addAll(generated)
-    saveInstallments(context, entries)
+    return saveInstallments(context, entries)
 }
 private fun installmentReminderId(index: Int, item: InstallmentEntry): String =
     "$index|${item.customer}|${item.dueDate}|${item.number}|${item.loanType}"
