@@ -75,6 +75,7 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
     var filterExpanded by remember { mutableStateOf(false) }
     var entityFilter by remember { mutableStateOf("الكل") }
+    var entityMenu by remember { mutableStateOf(false) }
     var sortOrder by remember { mutableStateOf("الأحدث") }
     val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
     val entries=remember(refresh){readAudit(context)}
@@ -83,7 +84,7 @@ fun AuditLogScreen(modifier: Modifier = Modifier) {
         Text("سجل التغييرات",style=MaterialTheme.typography.headlineSmall)
         Text("يسجل العمليات والتعديلات التي تم ربطها بالسجل داخل التطبيق.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         TargetProListTools(query,{query=it},"ابحث في السجل أو اسم العميل أو نوع التغيير",onFilterClick={filterExpanded=!filterExpanded},sortOptions=listOf("الأحدث","الأقدم"),onSortSelected={sortOrder=it},onScrollToTop={scrollScope.launch{listState.animateScrollToItem(0)}},onScrollToEnd={if(filtered.isNotEmpty())scrollScope.launch{listState.animateScrollToItem(filtered.lastIndex)}})
-        if(filterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){(listOf("الكل")+entries.map{it.entity}.distinct().sorted()).forEach{choice->FilterChip(selected=entityFilter==choice,onClick={entityFilter=choice},label={Text(choice,style=MaterialTheme.typography.labelSmall)})}}
+        if(filterExpanded) Box { OutlinedButton(onClick={entityMenu=true}){Text("نوع السجل: $entityFilter")}; DropdownMenu(expanded=entityMenu,onDismissRequest={entityMenu=false}){(listOf("الكل")+entries.map{it.entity}.distinct().sorted()).forEach{choice->DropdownMenuItem(text={Text(choice)},onClick={entityFilter=choice;entityMenu=false})}} }
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
             Text("عدد السجلات: ${filtered.size}")
             Row {
