@@ -469,8 +469,13 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                         Text("تحديد الأقساط غير مكتملة السداد (${openScheduleIndices.size})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                         TextButton(onClick = {
-                                            if (selectedScheduleIndices.size == openScheduleIndices.size) bulkSelectedIndices.removeAll(openScheduleIndices.toSet())
-                                            else openScheduleIndices.forEach { if (it !in bulkSelectedIndices) bulkSelectedIndices.add(it) }
+                                            if (selectedScheduleIndices.size == openScheduleIndices.size) {
+                                                bulkSelectedIndices.removeAll(openScheduleIndices.toSet())
+                                            } else {
+                                                // Bulk selection is scoped to one customer/schedule at a time.
+                                                bulkSelectedIndices.clear()
+                                                bulkSelectedIndices.addAll(openScheduleIndices)
+                                            }
                                         }, enabled = openScheduleIndices.isNotEmpty()) { Text(if (selectedScheduleIndices.size == openScheduleIndices.size) "إلغاء التحديد" else "تحديد الكل") }
                                     }
                                     if (selectedScheduleIndices.isNotEmpty()) {
@@ -495,7 +500,11 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                             Column(Modifier.padding(8.dp)) {
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                        if (!item.isPaid) androidx.compose.material3.Checkbox(checked = originalIndex in bulkSelectedIndices, onCheckedChange = { checked -> if (checked) { if (originalIndex !in bulkSelectedIndices) bulkSelectedIndices.add(originalIndex) } else bulkSelectedIndices.remove(originalIndex) })
+                                                        if (!item.isPaid) androidx.compose.material3.Checkbox(checked = originalIndex in bulkSelectedIndices, onCheckedChange = { checked -> if (checked) {
+                                                            // Never combine installments from different customers or schedules.
+                                                            bulkSelectedIndices.removeAll { it !in allCustomerIndexed.map { row -> row.index }.toSet() }
+                                                            if (originalIndex !in bulkSelectedIndices) bulkSelectedIndices.add(originalIndex)
+                                                        } else bulkSelectedIndices.remove(originalIndex) })
                                                         Text("قسط ${item.number} من ${item.total}", fontWeight = FontWeight.SemiBold)
                                                     }
                                                     Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
