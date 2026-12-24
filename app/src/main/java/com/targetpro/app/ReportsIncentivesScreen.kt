@@ -82,11 +82,11 @@ private fun periodReportRows(c:Context):List<List<String>>{
 }
 private fun reportSummaryRows(rows: List<List<String>>): List<List<String>> {
  val grouped = rows.groupBy { it[0] }.toSortedMap()
- val result = mutableListOf(listOf("المنتج", "إجمالي المحقق بالجنيه", "عدد العمليات"))
+ val result = mutableListOf(listOf("المنتج", "إجمالي المحقق (جنيه/عدد حسب المنتج)", "عدد العمليات"))
  grouped.forEach { (product, items) ->
   result.add(listOf(product, items.sumOf { it[2].toDoubleOrNull() ?: 0.0 }.toString(), items.size.toString()))
  }
- result.add(listOf("إجمالي التقرير", rows.sumOf { it[2].toDoubleOrNull() ?: 0.0 }.toString(), rows.size.toString()))
+ result.add(listOf("إجمالي العمليات", "—", rows.size.toString()))
  return result
 }
 private fun csvText(c:Context, selectedRows: List<List<String>>):String {
@@ -231,7 +231,6 @@ private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  val salesReportProducts=listOf("القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
  val allReportProducts=(reportProducts+prefs.getString("custom_products","").orEmpty().split("\\n","\\\\n")+prefs.getString("archived_custom_products","").orEmpty().split("\\n","\\\\n")).filter{it.isNotBlank()}.distinct()
  val reportProductOptions=when(reportScope){"المبيعات"->listOf("كل المنتجات")+salesReportProducts;"الودائع"->listOf("كل المنتجات","الودائع والشهادات");else->listOf("كل المنتجات")+allReportProducts}
- if(reportProduct !in reportProductOptions) reportProduct="كل المنتجات"
  val parsedReportFrom=runCatching{LocalDate.parse(reportFromDate)}.getOrNull()
  val parsedReportTo=runCatching{LocalDate.parse(reportToDate)}.getOrNull()
  val reportRangeValid=parsedReportFrom!=null&&parsedReportTo!=null&&!parsedReportFrom.isAfter(parsedReportTo)
