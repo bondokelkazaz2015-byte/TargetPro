@@ -25,3 +25,8 @@ fun englishNumber(value: Double): String {
     val pattern = if (kotlin.math.abs(value % 1.0) < 0.0000001) "%,.0f" else "%,.2f"
     return String.format(java.util.Locale.US, pattern, value)
 }
+
+fun phoneMatchesSearch(phone: String, query: String): Boolean {
+    val digits = normalizeDigits(query).filter { it.isDigit() }
+    return digits.isNotBlank() && normalizeDigits(phone).filter { it.isDigit() }.contains(digits)
+}
