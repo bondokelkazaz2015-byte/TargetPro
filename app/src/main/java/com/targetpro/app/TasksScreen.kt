@@ -95,13 +95,13 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  var error by remember(initial?.id){mutableStateOf("")}
  AlertDialog(onDismissRequest=onClose,title={Text(if(initial==null)"إضافة مهمة" else "تعديل المهمة")},text={Column(Modifier.heightIn(max=420.dp)) {
   OutlinedTextField(title,{title=it;error=""},label={Text("عنوان المهمة")},singleLine=true)
-  OutlinedTextField(due,{due=it},label={Text("موعد المتابعة (مثال: 25/12/2026)")},singleLine=true)
+  TargetProDatePickerField(due,{due=it},"موعد المتابعة",storageFormat=java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"),allowClear=true)
   OutlinedTextField(note,{note=it},label={Text("ملاحظات")},minLines=2)
   if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={
   when {
    title.isBlank() -> error="اكتب عنوان المهمة"
-   due.isNotBlank() && parseTaskDueDate(due)==null -> error="صيغة التاريخ غير صحيحة. استخدم يوم/شهر/سنة مثل 25/12/2026."
+   due.isNotBlank() && parseTaskDueDate(due)==null -> error="اختر موعد المتابعة من التقويم أو امسح التاريخ إذا لم يكن مطلوبًا."
    else -> onSave(title.trim(),due.trim(),note.trim())
   }
  }){Text("حفظ")}},dismissButton={TextButton(onClick=onClose){Text("إلغاء")}})
