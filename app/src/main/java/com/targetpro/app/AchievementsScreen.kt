@@ -313,18 +313,30 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
     if (showDisbursementForm && recordId != null) {
         val record = records.firstOrNull { it.id == recordId }
         if (record != null) DisbursementScheduleDialog(record = record, onDismiss = { showDisbursementForm = false; selectedRecord = null }, onConfirm = { installmentAmount, cycle, firstDate, count, phone, durationMonths, disbursementDate, principalAmount, annualRate ->
-            createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, durationMonths)
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
-                records[index] = records[index].copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
-                saveAchievementRecords(context, records)
-                recordAudit(context,"إنجاز / طلب",record.id,"صرف قرض","الحالة / مبلغ القسط / عدد الأقساط",record.status, "تم الصرف / "+englishNumber(installmentAmount)+" / "+count, record.employee, record.branch)
-                syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
-                recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • دورية القسط: ${cycle} • مبلغ القسط: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
+                val previous = records[index]
+                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
+                records[index] = updated
+                if (!saveAchievementRecords(context, records)) {
+                    records[index] = previous
+                    Toast.makeText(context, "تعذر حفظ بيانات الصرف؛ لم يتم اعتماد العملية.", Toast.LENGTH_LONG).show()
+                } else {
+                    val scheduleSaved = createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, durationMonths)
+                    if (!scheduleSaved) {
+                        records[index] = previous
+                        saveAchievementRecords(context, records)
+                        Toast.makeText(context, "تعذر حفظ جدول الأقساط؛ تم إلغاء اعتماد الصرف.", Toast.LENGTH_LONG).show()
+                    } else {
+                        recordAudit(context,"إنجاز / طلب",record.id,"صرف قرض","مبلغ القرض / الفائدة / المدة / القسط / عدد الأقساط",previous.amount.toString()+" / "+previous.annualInterestRate.toString(), "تم الصرف / "+englishNumber(principalAmount)+" / "+englishNumber(annualRate)+"% / "+durationMonths+" شهر / "+englishNumber(installmentAmount)+" / "+count, record.employee, record.branch)
+                        syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
+                        recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • مبلغ القرض: ${englishNumber(principalAmount)} جنيه • الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}% • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • القسط الشهري: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
+                        Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
+                        showDisbursementForm = false
+                        selectedRecord = null
+                    }
+                }
             }
-            Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
-            showDisbursementForm = false
-            selectedRecord = null
         })
     }
     if (recordId != null && newStatus != null) {
