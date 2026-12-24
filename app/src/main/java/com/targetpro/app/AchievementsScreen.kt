@@ -13,6 +13,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -25,6 +27,7 @@ import java.util.UUID
 private val loanProducts = listOf("القروض الزراعية", "القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة")
 private val directProducts = listOf("الودائع والشهادات", "العملاء الجدد")
 private val approvalProducts = loanProducts + "بطاقات الائتمان"
+private fun productsForAchievementFilter(records: List<AchievementRecord>) = records.map { it.product }.distinct().sorted()
 private const val achievementPrefsName = "target_pro_achievements"
 
 private data class AchievementRecord(
@@ -224,6 +227,19 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
     var pendingStatus by remember { mutableStateOf<String?>(null) }
     var selectedRecord by remember { mutableStateOf<String?>(null) }
     var showDisbursementForm by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterExpanded by remember { mutableStateOf(false) }
+    var statusFilter by remember { mutableStateOf("الكل") }
+    var productFilter by remember { mutableStateOf("كل المنتجات") }
+    var productFilterMenu by remember { mutableStateOf(false) }
+    var sortOrder by remember { mutableStateOf("الأحدث") }
+    val listState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+    val visibleRecords = records.filter { record ->
+        (statusFilter == "الكل" || record.status == statusFilter) &&
+        (productFilter == "كل المنتجات" || record.product == productFilter) &&
+        (searchQuery.isBlank() || record.customer.contains(searchQuery, true) || record.phone.contains(searchQuery) || record.product.contains(searchQuery, true))
+    }.let { rows -> when (sortOrder) { "الأقدم" -> rows.sortedBy { it.date }; "العميل" -> rows.sortedBy { it.customer.lowercase() }; else -> rows.sortedByDescending { it.date } } }
 
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
         Text("تسجيل الإنجازات والعمليات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -237,11 +253,16 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
                 Column { Text("قروض تم صرفها", style = MaterialTheme.typography.labelMedium); Text(englishNumber(disbursedLoans) + " جنيه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             }
         }
-        if (records.isEmpty()) {
+        TargetProListTools(searchQuery, { searchQuery = it }, "ابحث باسم العميل أو الهاتف أو المنتج", onFilterClick = { filterExpanded = !filterExpanded }, sortOptions = listOf("الأحدث", "الأقدم", "العميل"), onSortSelected = { sortOrder = it }, onScrollToTop = { scrollScope.launch { listState.animateScrollToItem(0) } }, onScrollToEnd = { if (visibleRecords.isNotEmpty()) scrollScope.launch { listState.animateScrollToItem(visibleRecords.lastIndex) } })
+        if (filterExpanded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("الكل", "قيد الإجراء", "تم الصرف", "محقق", "مرفوض").forEach { choice -> FilterChip(selected = statusFilter == choice, onClick = { statusFilter = choice }, label = { Text(choice, style = MaterialTheme.typography.labelSmall) }) }
+            Box { OutlinedButton(onClick = { productFilterMenu = true }) { Text("المنتج ▾", style = MaterialTheme.typography.labelSmall) }; DropdownMenu(expanded = productFilterMenu, onDismissRequest = { productFilterMenu = false }) { (listOf("كل المنتجات") + productsForAchievementFilter(records)).forEach { choice -> DropdownMenuItem(text = { Text(choice) }, onClick = { productFilter = choice; productFilterMenu = false }) } } }
+        }
+        if (visibleRecords.isEmpty()) {
             Text("لا توجد عمليات مسجلة حتى الآن.", modifier = Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            LazyColumn(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(records.asReversed(), key = { it.id }) { record ->
+            LazyColumn(state = listState, modifier = Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(visibleRecords, key = { it.id }) { record ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
