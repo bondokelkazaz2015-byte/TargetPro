@@ -136,6 +136,16 @@ private fun openWhatsApp(context: Context, value: String) {
     }
 }
 
+fun searchInstallmentRecords(context: Context, query: String): List<List<String>> {
+    val q = query.trim()
+    if (q.isBlank()) return emptyList()
+    return loadInstallments(context).filter { r ->
+        listOf(r.customer, r.phone, r.loanType, r.scheduleId, r.dueDate.toString()).any { it.contains(q, true) }
+    }.sortedBy { it.dueDate }.map { r ->
+        listOf(r.customer, r.loanType, r.dueDate.toString(), money(r.remaining), r.phone, r.scheduleId)
+    }
+}
+
 private fun loadInstallments(context: Context): List<InstallmentEntry> {
     val raw = context.getSharedPreferences("target_pro_installments", Context.MODE_PRIVATE).getString("entries", "") ?: ""
     return raw.lines().mapNotNull { line ->
