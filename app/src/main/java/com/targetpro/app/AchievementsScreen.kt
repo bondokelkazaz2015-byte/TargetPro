@@ -48,7 +48,8 @@ private data class AchievementRecord(
     val phone: String = "",
     val employee: String = "",
     val branch: String = "",
-    val annualInterestRate: Double = -1.0
+    val annualInterestRate: Double = -1.0,
+    val loanScheduleId: String = ""
 )
 
 
@@ -65,7 +66,7 @@ private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
         if (p.size < 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "", p.getOrNull(12) ?: "", p.getOrNull(13) ?: "", p.getOrNull(14)?.toDoubleOrNull() ?: -1.0)
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "", p.getOrNull(12) ?: "", p.getOrNull(13) ?: "", p.getOrNull(14)?.toDoubleOrNull() ?: -1.0, p.getOrNull(15) ?: "")
         } catch (_: Exception) { null }
     }.toList()
 }
@@ -83,7 +84,7 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
         listOf(it.id, it.product, safe(it.customer), it.amount.toString(), safe(it.status), safe(it.date),
             it.installmentAmount.toString(), safe(it.installmentCycle), safe(it.firstInstallmentDate),
             it.installmentCount.toString(), it.loanDurationMonths.toString(), safe(it.phone),
-            safe(it.employee), safe(it.branch), it.annualInterestRate.toString()).joinToString("~")
+            safe(it.employee), safe(it.branch), it.annualInterestRate.toString(), safe(it.loanScheduleId)).joinToString("~")
     }
     val prefs = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE)
     val saved = prefs.edit().putString("records", raw).commit()
@@ -321,13 +322,13 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
                 val previous = records[index]
-                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths)
+                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths, loanScheduleId = record.id)
                 records[index] = updated
                 if (!saveAchievementRecords(context, records)) {
                     records[index] = previous
                     Toast.makeText(context, "تعذر حفظ بيانات الصرف؛ لم يتم اعتماد العملية.", Toast.LENGTH_LONG).show()
                 } else {
-                    val scheduleSaved = createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, durationMonths)
+                    val scheduleSaved = createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, durationMonths, record.id)
                     if (!scheduleSaved) {
                         records[index] = previous
                         saveAchievementRecords(context, records)
