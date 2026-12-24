@@ -80,12 +80,21 @@ private fun periodReportRows(c:Context):List<List<String>>{
  }
  return output
 }
-private fun csvText(c:Context):String{
- val rows=reportRows(c)
- val summary=listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز"))+rows
- val periods=listOf(listOf("المنتج","الفترة","المستهدف","المحقق","المتبقي"))+periodReportRows(c)
- val attribution=listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية"))+achievementAttributionRows(c)
- return (summary+listOf(emptyList())+periods+listOf(emptyList())+listOf(listOf("تفصيل الإنجازات حسب الموظف والفرع"))+attribution).joinToString("\n"){row->row.joinToString(","){v->"\"" + v.replace("\"","\"\"") + "\""}}
+private fun reportSummaryRows(rows: List<List<String>>): List<List<String>> {
+ val grouped = rows.groupBy { it[0] }.toSortedMap()
+ val result = mutableListOf(listOf("المنتج", "إجمالي المحقق بالجنيه", "عدد العمليات"))
+ grouped.forEach { (product, items) ->
+  result.add(listOf(product, items.sumOf { it[2].toDoubleOrNull() ?: 0.0 }.toString(), items.size.toString()))
+ }
+ result.add(listOf("إجمالي التقرير", rows.sumOf { it[2].toDoubleOrNull() ?: 0.0 }.toString(), rows.size.toString()))
+ return result
+}
+private fun csvText(c:Context, selectedRows: List<List<String>>):String {
+ val summary = reportSummaryRows(selectedRows)
+ val details = listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع")) + selectedRows
+ return (listOf(listOf("ملخص التقرير")) + summary + listOf(emptyList()) + listOf(listOf("تفاصيل العمليات")) + details).joinToString("\n") { row ->
+  row.joinToString(",") { v -> "\"" + v.replace("\"","\"\"") + "\"" }
+ }
 }
 private fun xmlEscape(value: String): String = value
  .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -119,9 +128,9 @@ private fun worksheetXml(rows: List<List<String>>): String {
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>$body</sheetData></worksheet>"""
 }
 
-private fun writeXlsx(c: Context, uri: Uri) {
- val summary = listOf(listOf("المنتج","المستهدف السنوي","المحقق","المتبقي","نسبة الإنجاز")) + reportRows(c)
- val details = listOf(listOf("الموظف","الفرع","المنتج","المحقق","تاريخ العملية")) + achievementAttributionRows(c)
+private fun writeXlsx(c: Context, uri: Uri, selectedRows: List<List<String>>) {
+ val summary = reportSummaryRows(selectedRows)
+ val details = listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع")) + selectedRows
  val periods = listOf(listOf("المنتج","الفترة","المستهدف","المحقق","المتبقي")) + periodReportRows(c)
  val entries = linkedMapOf(
   "[Content_Types].xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -139,7 +148,7 @@ private fun writeXlsx(c: Context, uri: Uri) {
 </Relationships>""",
   "xl/workbook.xml" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="ملخص الأداء" sheetId="1" r:id="rId1"/><sheet name="تفصيل الموظفين والفروع" sheetId="2" r:id="rId2"/><sheet name="الأرباع والشهور" sheetId="3" r:id="rId3"/></sheets></workbook>""",
+<sheets><sheet name="ملخص التقرير" sheetId="1" r:id="rId1"/><sheet name="تفاصيل العمليات" sheetId="2" r:id="rId2"/><sheet name="الأرباع والشهور" sheetId="3" r:id="rId3"/></sheets></workbook>""",
   "xl/_rels/workbook.xml.rels" to """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
@@ -161,12 +170,11 @@ private fun writeXlsx(c: Context, uri: Uri) {
  } ?: throw IllegalStateException("تعذر فتح ملف التصدير")
 }
 
-private fun writePdf(c:Context,uri:Uri){
+private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  val doc=PdfDocument()
  try {
-  val rows=reportRows(c)
-  val details=achievementAttributionRows(c)
-  val periods=periodReportRows(c)
+  val summary=reportSummaryRows(selectedRows)
+  val details=listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع"))+selectedRows
   val paint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply{textSize=13f}
   var pageNumber=0
   var page:PdfDocument.Page?=null
@@ -176,54 +184,41 @@ private fun writePdf(c:Context,uri:Uri){
    pageNumber++
    page=doc.startPage(PdfDocument.PageInfo.Builder(595,842,pageNumber).create())
    y=42f
-   val canvas=page!!.canvas
    val heading=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=17f;typeface=android.graphics.Typeface.create("sans-serif",android.graphics.Typeface.BOLD)}
-   val small=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=11f}
-   canvas.drawText("Target Pro - Annual Performance Report",32f,y,heading);y+=24f
-   canvas.drawText("Date: ${LocalDate.now()}",32f,y,small);y+=22f
+   page!!.canvas.drawText("Target Pro - Filtered Business Report",32f,y,heading);y+=28f
   }
   fun drawArabicParagraph(text:String,margin:Float=7f){
-   val layout=android.text.StaticLayout.Builder
-    .obtain(text,0,text.length,paint,531)
+   val layout=android.text.StaticLayout.Builder.obtain(text,0,text.length,paint,531)
     .setAlignment(android.text.Layout.Alignment.ALIGN_NORMAL)
     .setTextDirection(android.text.TextDirectionHeuristics.FIRSTSTRONG_RTL)
-    .setIncludePad(false)
-    .setLineSpacing(2f,1f)
-    .build()
-   if(page==null) startPage()
-   if(y+layout.height>792f){
-    finishPage()
-    startPage()
-   }
+    .setIncludePad(false).setLineSpacing(2f,1f).build()
+   if(page==null)startPage()
+   if(y+layout.height>792f){finishPage();startPage()}
    val canvas=page!!.canvas
-   canvas.save()
-   canvas.translate(32f,y)
-   layout.draw(canvas)
-   canvas.restore()
+   canvas.save();canvas.translate(32f,y);layout.draw(canvas);canvas.restore()
    y+=layout.height+margin
   }
   startPage()
-  drawArabicParagraph("ملخص الأداء السنوي")
-  rows.forEach{row->
-   val line="المنتج: ${row[0]} — المستهدف السنوي: ${row[1]} — المحقق: ${row[2]} — المتبقي: ${row[3]} — نسبة الإنجاز: ${row[4]}٪"
-   drawArabicParagraph(line,5f)
-  }
-  drawArabicParagraph("تفصيل المستهدف والمحقق حسب الأرباع والشهور",12f)
-  periods.forEach{row->drawArabicParagraph("المنتج: ${row[0]} — الفترة: ${row[1]} — المستهدف: ${row[2]} — المحقق: ${row[3]} — المتبقي: ${row[4]}",5f)}
-  drawArabicParagraph("تفاصيل الإنجازات حسب الموظف والفرع",12f)
-  details.forEach{row->
-   val line="الموظف: ${row[0]} — الفرع: ${row[1]} — المنتج: ${row[2]} — المحقق: ${row[3]} — التاريخ: ${row[4]}"
-   drawArabicParagraph(line,5f)
+  drawArabicParagraph("ملخص التقرير حسب المنتج")
+  summary.forEach { row -> drawArabicParagraph(row.joinToString(" — "),5f) }
+  drawArabicParagraph("تفاصيل العمليات وتواريخ الصرف",12f)
+  details.drop(1).forEach { row ->
+   drawArabicParagraph("المنتج: ${row[0]} — العميل: ${row[1]} — المبلغ: ${row[2]} جنيه — تاريخ الصرف: ${row[3]} — الموظف: ${row[4]} — الفرع: ${row[5]}",5f)
   }
   finishPage()
   val output=c.contentResolver.openOutputStream(uri) ?: throw IllegalStateException("تعذر فتح ملف PDF")
   output.use{doc.writeTo(it)}
- } finally {
-  doc.close()
- }
+ } finally { doc.close() }
 }
 @Composable fun ReportsIncentivesScreen(){
  val c=LocalContext.current;val prefs=remember{c.getSharedPreferences("target_pro_incentives",Context.MODE_PRIVATE)}
+ var reportScope by remember{mutableStateOf("كل الأعمال")}
+ var reportProduct by remember{mutableStateOf("كل المنتجات")}
+ var reportFromDate by remember{mutableStateOf(LocalDate.now().withDayOfYear(1).toString())}
+ var reportToDate by remember{mutableStateOf(LocalDate.now().toString())}
+ var reportScopeMenu by remember{mutableStateOf(false)}
+ var reportProductMenu by remember{mutableStateOf(false)}
+
  var group by remember{mutableStateOf(incentiveGroups[0])};var amount by remember{mutableStateOf("")};val defaultPerMillion=if(group=="الودائع")5000.0 else if(group=="بطاقات الائتمان")0.0 else 6000.0;val legacyRate=when(group){"الودائع"->prefs.getString("rewardPerMillion_الودائع والشهادات",null);"بطاقات الائتمان"->prefs.getString("rewardPerMillion_بطاقات الائتمان",null);else->prefs.getString("rewardPerMillion_القروض المضمونة",null)?:prefs.getString("rewardPerMillion_القروض غير المضمونة",null)?:prefs.getString("rewardPerMillion_القروض متناهية الصغر",null)};var rate by remember(group){mutableStateOf(prefs.getString("rewardPerMillion_$group",legacyRate?:defaultPerMillion.toString()).orEmpty())};var menu by remember{mutableStateOf(false)}
  var selectedEmployee by remember{mutableStateOf("كل الموظفين")};var selectedBranch by remember{mutableStateOf("كل الفروع")}
  val currentQuarter=((LocalDate.now().monthValue-1)/3)+1
@@ -233,9 +228,17 @@ private fun writePdf(c:Context,uri:Uri){
  val employeeOptions=listOf("كل الموظفين")+teamStaffNames(c)
  val branchOptions=listOf("كل الفروع")+teamBranchNames(c)
  val availableIncentiveGroups=incentiveGroups
- val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c).toByteArray(Charsets.UTF_8))};recordAudit(c,"تقرير","CSV","تصدير","الملف","", "TargetPro-Report.csv");Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
- val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
- val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri);recordAudit(c,"تقرير","XLSX","تصدير","الملف","","TargetPro-Report.xlsx");Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
+ val salesReportProducts=listOf("القروض متناهية الصغر","القروض المضمنة","القروض غير المضمنة")
+ val allReportProducts=(reportProducts+prefs.getString("custom_products","").orEmpty().split("\\n","\\\\n")+prefs.getString("archived_custom_products","").orEmpty().split("\\n","\\\\n")).filter{it.isNotBlank()}.distinct()
+ val reportProductOptions=when(reportScope){"المبيعات"->listOf("كل المنتجات")+salesReportProducts;"الودائع"->listOf("كل المنتجات","الودائع والشهادات");else->listOf("كل المنتجات")+allReportProducts}
+ if(reportProduct !in reportProductOptions) reportProduct="كل المنتجات"
+ val parsedReportFrom=runCatching{LocalDate.parse(reportFromDate)}.getOrNull()
+ val parsedReportTo=runCatching{LocalDate.parse(reportToDate)}.getOrNull()
+ val reportRangeValid=parsedReportFrom!=null&&parsedReportTo!=null&&!parsedReportFrom.isAfter(parsedReportTo)
+ val selectedReportRows=if(reportRangeValid) achievementReportRows(c,reportScope,reportProduct,reportFromDate,reportToDate) else emptyList()
+ val csvLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")){uri->if(uri!=null){c.contentResolver.openOutputStream(uri)?.use{it.write(byteArrayOf(0xEF.toByte(),0xBB.toByte(),0xBF.toByte()));it.write(csvText(c,selectedReportRows).toByteArray(Charsets.UTF_8))};recordAudit(c,"تقرير","CSV","تصدير","الملف","", "TargetPro-Report.csv");Toast.makeText(c,"تم تصدير تقرير Excel بصيغة CSV",Toast.LENGTH_LONG).show()}}
+ val pdfLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")){uri->if(uri!=null)try{writePdf(c,uri,selectedReportRows);recordAudit(c,"تقرير","PDF","تصدير","الملف","","TargetPro-Report.pdf");Toast.makeText(c,"تم إنشاء تقرير PDF",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف PDF",Toast.LENGTH_LONG).show()}}
+ val xlsxLauncher=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")){uri->if(uri!=null)try{writeXlsx(c,uri,selectedReportRows);recordAudit(c,"تقرير","XLSX","تصدير","الملف","","TargetPro-Report.xlsx");Toast.makeText(c,"تم إنشاء ملف Excel XLSX",Toast.LENGTH_LONG).show()}catch(e:Exception){Toast.makeText(c,"تعذر إنشاء ملف Excel",Toast.LENGTH_LONG).show()}}
  val principal=parseLocalizedDouble(amount)?:0.0;val rateValue=parseLocalizedDouble(rate)?:0.0
  val actualAmount=achievedAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch,quarterFilter)
  val pendingAmount=pendingAmountForIncentiveGroupByAttribution(c,group,selectedEmployee,selectedBranch,quarterFilter)
@@ -246,10 +249,16 @@ private fun writePdf(c:Context,uri:Uri){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)){
   Text("التقارير والحوافز",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("تصدير ملخص الأداء السنوي وضبط قيمة الحافز لكل مليون جنيه محقق.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+  Text("إعداد التقرير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
+  Box{OutlinedButton(onClick={reportScopeMenu=true},Modifier.fillMaxWidth()){Text("نوع التقرير: $reportScope")};DropdownMenu(reportScopeMenu,{reportScopeMenu=false}){listOf("المبيعات","الودائع","كل الأعمال").forEach{option->DropdownMenuItem(text={Text(option)},onClick={reportScope=option;reportProduct="كل المنتجات";reportScopeMenu=false})}}}
+  Box{OutlinedButton(onClick={reportProductMenu=true},Modifier.fillMaxWidth()){Text("المنتج: $reportProduct")};DropdownMenu(reportProductMenu,{reportProductMenu=false}){reportProductOptions.forEach{option->DropdownMenuItem(text={Text(option)},onClick={reportProduct=option;reportProductMenu=false})}}}
+  OutlinedTextField(reportFromDate,{reportFromDate=normalizeDigits(it)},label={Text("من تاريخ الصرف (YYYY-MM-DD)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+  OutlinedTextField(reportToDate,{reportToDate=normalizeDigits(it)},label={Text("إلى تاريخ الصرف (YYYY-MM-DD)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+  Text(if(reportRangeValid) "عدد العمليات المطابقة: ${selectedReportRows.size} — إجمالي المحقق: ${englishNumber(selectedReportRows.sumOf{it[2].toDoubleOrNull()?:0.0})} جنيه" else "أدخل تاريخين صحيحين بصيغة سنة-شهر-يوم، ويجب ألا يكون تاريخ البداية بعد النهاية.",style=MaterialTheme.typography.bodySmall,color=if(reportRangeValid)MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
   Text("تصدير التقارير",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold,modifier=Modifier.padding(top=18.dp))
-  Button(onClick={xlsxLauncher.launch("TargetPro-Report.xlsx")},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel XLSX")}
-  OutlinedButton(onClick={csvLauncher.launch("TargetPro-Report.csv")},Modifier.fillMaxWidth()){Text("تصدير CSV")}
-  OutlinedButton(onClick={pdfLauncher.launch("TargetPro-Report.pdf")},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
+  Button(onClick={if(reportRangeValid)xlsxLauncher.launch("TargetPro-Report.xlsx")else Toast.makeText(c,"راجع فترة البحث وتأكد من صحة التاريخين",Toast.LENGTH_LONG).show()},Modifier.fillMaxWidth().padding(top=8.dp)){Text("تصدير Excel XLSX")}
+  OutlinedButton(onClick={if(reportRangeValid)csvLauncher.launch("TargetPro-Report.csv")else Toast.makeText(c,"راجع فترة البحث وتأكد من صحة التاريخين",Toast.LENGTH_LONG).show()},Modifier.fillMaxWidth()){Text("تصدير CSV")}
+  OutlinedButton(onClick={if(reportRangeValid)pdfLauncher.launch("TargetPro-Report.pdf")else Toast.makeText(c,"راجع فترة البحث وتأكد من صحة التاريخين",Toast.LENGTH_LONG).show()},Modifier.fillMaxWidth()){Text("تصدير تقرير PDF")}
   Text("يشمل التقرير المستهدف السنوي والمحقق والمتبقي ونسبة الإنجاز لكل منتج.",style=MaterialTheme.typography.bodySmall)
   HorizontalDivider(Modifier.padding(vertical=18.dp))
   Text("تصفية الحوافز حسب الموظف والفرع",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
