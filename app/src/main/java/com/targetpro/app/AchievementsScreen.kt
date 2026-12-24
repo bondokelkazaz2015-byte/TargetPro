@@ -608,6 +608,7 @@ private fun DisbursementScheduleDialog(
             TextButton(onClick = {
                 val amount = calculatedPayment.takeIf { it > 0.0 }
                 val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { null }
+                val actualDisbursementDate = try { LocalDate.parse(disbursementDate) } catch (_: Exception) { null }
                 when {
                     phoneText.filter { it.isDigit() }.length !in 10..15 -> error = "أدخل رقم هاتف صحيحًا للاتصال والواتساب."
                     principalAmount <= 0.0 -> error = "أدخل مبلغ قرض صحيحًا أكبر من صفر."
@@ -615,7 +616,8 @@ private fun DisbursementScheduleDialog(
                     durationMonths !in 1..600 -> error = "أدخل مدة صحيحة من شهر إلى 600 شهر."
                     amount == null || amount <= 0 -> error = "تعذر حساب القسط؛ راجع مبلغ القرض والفائدة والمدة."
                     date == null -> error = "اختر تاريخ أول قسط من التقويم."
-                    runCatching { LocalDate.parse(disbursementDate) }.isFailure -> error = "اختر تاريخ الصرف من التقويم."
+                    actualDisbursementDate == null -> error = "اختر تاريخ الصرف من التقويم."
+                    date.isBefore(actualDisbursementDate) -> error = "تاريخ أول قسط لا يمكن أن يسبق تاريخ الصرف الفعلي."
                     count !in 1..600 -> error = "عدد الأقساط غير صحيح."
                     else -> confirm = true
                 }
