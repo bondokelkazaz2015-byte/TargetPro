@@ -58,35 +58,25 @@ fun recordCustomerInteraction(c:Context,name:String,phone:String,event:String,de
 
 fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:String,status:String){
  val leads=readLeads(c).toMutableList()
- fun canonicalPhone(value:String):String{
-  var d=normalizeDigits(value).filter{it.isDigit()}
-  if(d.startsWith("0020"))d=d.drop(4) else if(d.startsWith("20"))d=d.drop(2)
-  if(d.startsWith("0"))d=d.drop(1)
-  return d
- }
- val digits=canonicalPhone(phone)
- val phoneMatch=if(digits.isBlank())-1 else leads.indexOfFirst{canonicalPhone(it.phone)==digits}
+ val digits=canonicalCustomerPhone(phone)
+ val phoneMatch=if(digits.isBlank())-1 else leads.indexOfFirst{canonicalCustomerPhone(it.phone)==digits}
  val index=if(phoneMatch>=0)phoneMatch else leads.indexOfFirst{it.name.equals(name.trim(),ignoreCase=true)}
- val requestedStage=when(status){
-  "تم الصرف","محقق"->"عميل حالي"
-  "مرفوض"->"معتذر"
-  else->"طلب مقدم"
+ if(status=="تم الصرف"||status=="محقق"){
+  if(index>=0)leads.removeAt(index)
+  writeLeads(c,leads)
+  recordCustomerInteraction(c,name,phone,"تحويل العميل إلى الإنجازات",product+" • "+status)
+  return
  }
+ val requestedStage=if(status=="مرفوض")"معتذر" else "طلب مقدم"
  if(index>=0){
   val old=leads[index]
-  val nextStage=when{
-   old.stage=="عميل حالي"->"عميل حالي"
-   requestedStage=="طلب مقدم" && old.stage in listOf("مستندات قيد التنفيذ","طلب مقدم")->old.stage
-   else->requestedStage
-  }
-  leads[index]=old.copy(name=name.trim().ifBlank{old.name},phone=phone.ifBlank{old.phone},product=product,stage=nextStage)
- }else{
+  leads[index]=old.copy(name=name.trim().ifBlank{old.name},phone=phone.ifBlank{old.phone},product=product,stage=requestedStage)
+ }else if(status!="مرفوض"){
   leads.add(Lead(UUID.randomUUID().toString(),name.trim(),phone.trim(),product,requestedStage,"تمت الإضافة تلقائيًا من شاشة الإنجازات"))
  }
  writeLeads(c,leads)
- recordCustomerInteraction(c,name,phone,"تحديث حالة العميل","$product • $status")
+ recordCustomerInteraction(c,name,phone,"تحديث حالة العميل",product+" • "+status)
 }
-
 @Composable fun CustomersScreen(modifier: Modifier = Modifier, showExcusedOnly:Boolean = false){
  val c=LocalContext.current;val data=remember{mutableStateListOf<Lead>().apply{addAll(readLeads(c))}}
  var add by remember{mutableStateOf(false)};var editingLead by remember{mutableStateOf<Lead?>(null)};var search by remember{mutableStateOf("")};var filter by remember{mutableStateOf("الكل")};var menu by remember{mutableStateOf(false)};var expanded by remember{mutableStateOf("")};var pendingDeleteLead by remember{mutableStateOf<Lead?>(null)}
