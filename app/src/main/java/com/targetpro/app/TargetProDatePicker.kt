@@ -2,6 +2,7 @@ package com.targetpro.app
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,6 +29,7 @@ private val targetProArabicDateFormatter = DateTimeFormatter.ofPattern("d MMMM y
  * Shared calendar date field. Values stay in the app's existing storage format;
  * only the user-facing label is localized with the Arabic month name.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TargetProDatePickerField(
     value: String,
