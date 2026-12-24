@@ -439,7 +439,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                     Text("إجمالي الأقساط: ${allCustomerEntries.size} • المسدد بالكامل: ${allCustomerEntries.count { it.isPaid }} • المسدد جزئيًا: ${allCustomerEntries.count { it.paid > 0.004 && !it.isPaid }}", style = MaterialTheme.typography.bodySmall)
                                     Text("إجمالي المدفوع: ${money(totalPaid)} ج • المتبقي: ${money(totalRemaining)} ج", style = MaterialTheme.typography.bodySmall)
                                     Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج • المستحق الآن: ${money(dueNow.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                                    Text("آخر سداد فعلي: ${lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"}", style = MaterialTheme.typography.bodySmall)
+                                    Text("آخر سداد فعلي: " + (lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"), style = MaterialTheme.typography.bodySmall)
                                     Text("مدة التأخير: ${overdue.maxOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() } ?: 0} يوم", style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider(Modifier.padding(vertical = 6.dp))
                                     allCustomerIndexed.sortedBy { it.value.dueDate }.forEach { indexedItem ->
