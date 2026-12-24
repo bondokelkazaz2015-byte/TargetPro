@@ -50,7 +50,7 @@ private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  var searchQuery by remember{mutableStateOf("")};var filterExpanded by remember{mutableStateOf(false)};var statusFilter by remember{mutableStateOf("الكل")};var sortOrder by remember{mutableStateOf("الأقرب موعدًا")}
  val listState=rememberLazyListState();val scrollScope=rememberCoroutineScope()
  var pendingDelete by remember{mutableStateOf<WorkTask?>(null)}
- val shown=tasks.filter{(statusFilter=="الكل" || (statusFilter=="مفتوحة" && !it.done) || (statusFilter=="منتهية" && it.done)) && (showDone || !it.done || statusFilter=="منتهية") && (searchQuery.isBlank() || it.title.contains(searchQuery,true) || it.note.contains(searchQuery,true))}.let{rows->when(sortOrder){"العنوان"->rows.sortedBy{it.title.lowercase()};"الأحدث"->rows.reversed();else->rows.sortedBy{it.due.ifBlank{"9999-12-31"}}}}
+ val shown=tasks.filter{(statusFilter=="الكل" || (statusFilter=="مفتوحة" && !it.done) || (statusFilter=="منتهية" && it.done)) && (searchQuery.isBlank() || it.title.contains(searchQuery,true) || it.note.contains(searchQuery,true))}.let{rows->when(sortOrder){"العنوان"->rows.sortedBy{it.title.lowercase()};"الأحدث"->rows.reversed();else->rows.sortedBy{it.due.ifBlank{"9999-12-31"}}}}
  Column(Modifier.fillMaxSize().padding(16.dp)) {
   Text("المهام والمتابعة",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
   Text("سجل مواعيد المتابعة والطلبات المطلوب استكمالها.")
