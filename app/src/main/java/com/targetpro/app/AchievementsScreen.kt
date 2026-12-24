@@ -393,7 +393,7 @@ private fun AddAchievementDialog(
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phone, { phone = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم موبايل العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone))
                 TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }, modifier = Modifier.fillMaxWidth()) { Text("اختيار الاسم ورقم الموبايل من جهات الاتصال") }
-                OutlinedTextField(operationDate, { operationDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ تحقيق العملية (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TargetProDatePickerField(operationDate, { operationDate = it; error = "" }, "تاريخ تحقيق العملية")
                 OutlinedTextField(amountText, { raw ->
                     val normalized = normalizeDigits(raw)
                     amountText = if (isCount) normalized.substringBefore('.').filter { it in '0'..'9' } else normalized
@@ -423,7 +423,7 @@ private fun AddAchievementDialog(
                 when {
                     customer.isBlank() -> error = "اكتب اسم العميل أو وصف العملية."
                     amount == null || amount <= 0 -> error = "أدخل قيمة صحيحة أكبر من صفر."
-                    runCatching { LocalDate.parse(operationDate) }.isFailure -> error = "أدخل تاريخ تحقيق صحيحًا بصيغة YYYY-MM-DD."
+                    runCatching { LocalDate.parse(operationDate) }.isFailure -> error = "اختر تاريخ تحقيق العملية من التقويم."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
                     isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
@@ -474,8 +474,8 @@ private fun DisbursementScheduleDialog(
                         }
                     }
                 }
-                OutlinedTextField(disbursementDate, { disbursementDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ الصرف الفعلي (YYYY-MM-DD) — يمكن اختيار تاريخ سابق") }, singleLine = true)
-                OutlinedTextField(firstDate, { firstDate = normalizeDigits(it); error = "" }, label = { Text("تاريخ بداية أول قسط (YYYY-MM-DD)") }, singleLine = true)
+                TargetProDatePickerField(disbursementDate, { disbursementDate = it; error = "" }, "تاريخ الصرف الفعلي — يمكن اختيار تاريخ سابق")
+                TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ بداية أول قسط")
                 Text(
                     if (cycle == "دفعة واحدة") "عدد الأقساط: 1 فقط (دفعة واحدة)"
                     else "عدد الأقساط المحسوب تلقائيًا: ${if (count > 0) count else "—"}",
@@ -497,8 +497,8 @@ private fun DisbursementScheduleDialog(
                     durationMonths !in 1..600 -> error = "أدخل مدة صحيحة من شهر إلى 600 شهر."
                     cycle != "دفعة واحدة" && durationMonths % monthsPerInstallment != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط."
                     amount == null || amount <= 0 -> error = "أدخل مبلغ القسط صحيحًا."
-                    date == null -> error = "أدخل تاريخ أول قسط صحيحًا بصيغة YYYY-MM-DD."
-                    runCatching { LocalDate.parse(disbursementDate) }.isFailure -> error = "أدخل تاريخ صرف صحيحًا بصيغة YYYY-MM-DD."
+                    date == null -> error = "اختر تاريخ أول قسط من التقويم."
+                    runCatching { LocalDate.parse(disbursementDate) }.isFailure -> error = "اختر تاريخ الصرف من التقويم."
                     count !in 1..600 -> error = "عدد الأقساط غير صحيح."
                     else -> confirm = true
                 }
