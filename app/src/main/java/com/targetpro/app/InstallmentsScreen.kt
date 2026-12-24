@@ -276,7 +276,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
                                 }
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                                     Text("${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                                    Text(item.dueDate.format(installmentDateFormat), style = MaterialTheme.typography.bodySmall)
+                                    Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                             if (expanded) {
@@ -545,7 +545,7 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
                     Text("عدد الأقساط: $confirmedCount")
                     Text("إجمالي الجدول: ${money(confirmedAmount * confirmedCount)} جنيه")
                     Text("الدورية: $cycle")
-                    Text("أول استحقاق: $confirmedDate")
+                    Text("أول استحقاق: ${targetProDisplayDate(confirmedDate.toString())}")
                     Text("هل تؤكد إنشاء جدول الأقساط؟", modifier = Modifier.padding(top = 8.dp))
                 }
             },
