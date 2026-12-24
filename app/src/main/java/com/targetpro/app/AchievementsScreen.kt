@@ -533,3 +533,41 @@ private fun DisbursementScheduleDialog(
         )
     }
 }
+
+
+/** Rows for user-selected reports. The stored operation date is the effective disbursement/achievement date. */
+fun achievementReportRows(
+    context: Context,
+    scope: String,
+    selectedProduct: String,
+    fromDate: String,
+    toDate: String
+): List<List<String>> {
+    val salesProducts = setOf("القروض متناهية الصغر", "القروض المضمنة", "القروض غير المضمنة")
+    val depositProducts = setOf("الودائع والشهادات")
+    val from = LocalDate.parse(fromDate)
+    val to = LocalDate.parse(toDate)
+    return loadAchievementRecords(context)
+        .filter { record ->
+            if (record.status != "تم الصرف" && record.status != "محقق") return@filter false
+            val date = try { LocalDate.parse(record.date) } catch (_: Exception) { return@filter false }
+            if (date.isBefore(from) || date.isAfter(to)) return@filter false
+            val inScope = when (scope) {
+                "المبيعات" -> record.product in salesProducts
+                "الودائع" -> record.product in depositProducts
+                else -> true
+            }
+            inScope && (selectedProduct == "كل المنتجات" || record.product == selectedProduct)
+        }
+        .sortedWith(compareBy<AchievementRecord> { it.date }.thenBy { it.product }.thenBy { it.customer })
+        .map { record ->
+            listOf(
+                record.product,
+                record.customer,
+                record.amount.toString(),
+                record.date,
+                record.employee.ifBlank { "غير محدد" },
+                record.branch.ifBlank { "غير محدد" }
+            )
+        }
+}
