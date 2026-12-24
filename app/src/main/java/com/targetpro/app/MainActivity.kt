@@ -11,6 +11,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -252,8 +254,18 @@ private fun Dashboard(modifier: Modifier = Modifier) {
     val currentQuarter = ((java.time.LocalDate.now().monthValue - 1) / 3) + 1
     var selectedPeriod by remember { mutableIntStateOf(currentQuarter) }
     var periodMenu by remember { mutableStateOf(false) }
+    var dashboardSearch by remember { mutableStateOf("") }
+    var dashboardFilterExpanded by remember { mutableStateOf(false) }
+    var dashboardTargetFilter by remember { mutableStateOf("الكل") }
+    var dashboardSort by remember { mutableStateOf("الترتيب الحالي") }
+    val dashboardListState = rememberLazyListState()
+    val dashboardScrollScope = rememberCoroutineScope()
+    val visibleDashboardProducts = dashboardProducts.filter { product ->
+        (dashboardSearch.isBlank() || product.contains(dashboardSearch, true)) &&
+        (dashboardTargetFilter == "الكل" || (dashboardTargetFilter == "مسجل" && prefs.contains("product_$product:amount")) || (dashboardTargetFilter == "غير مسجل" && !prefs.contains("product_$product:amount")))
+    }.let { rows -> when(dashboardSort) { "الاسم" -> rows.sortedBy { it.lowercase() }; "المحقق الأعلى" -> rows.sortedByDescending { achievedAmountForProduct(context, it, selectedPeriod.takeIf { p -> p != 0 }) }; else -> rows } }
     val periodLabel = if (selectedPeriod == 0) "إجمالي السنة" else "الربع $selectedPeriod"
-    LazyColumn(modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    LazyColumn(state = dashboardListState, modifier = modifier.fillMaxSize().padding(horizontal = 14.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                 Box {
@@ -266,10 +278,12 @@ private fun Dashboard(modifier: Modifier = Modifier) {
                 }
             }
             Text("لوحة الأداء", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 12.dp))
-            Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج — $periodLabel ${java.time.LocalDate.now().year}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 10.dp))
+            Text("متابعة المستهدفات والمحقق والمتبقي لكل منتج — $periodLabel ${java.time.LocalDate.now().year}", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+            TargetProListTools(dashboardSearch,{dashboardSearch=it},"ابحث باسم المنتج",onFilterClick={dashboardFilterExpanded=!dashboardFilterExpanded},sortOptions=listOf("الترتيب الحالي","الاسم","المحقق الأعلى"),onSortSelected={dashboardSort=it},onScrollToTop={dashboardScrollScope.launch{dashboardListState.animateScrollToItem(0)}},onScrollToEnd={dashboardScrollScope.launch{dashboardListState.animateScrollToItem((visibleDashboardProducts.size+1).coerceAtLeast(0))}})
+            if(dashboardFilterExpanded) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){listOf("الكل","مسجل","غير مسجل").forEach{choice->FilterChip(selected=dashboardTargetFilter==choice,onClick={dashboardTargetFilter=choice},label={Text(choice)})}}
         }
-        items(dashboardProducts.size) { index ->
-            val product = dashboardProducts[index]
+        items(visibleDashboardProducts.size) { index ->
+            val product = visibleDashboardProducts[index]
             val key = "product_$product:"
             val countBased = product == "العملاء الجدد" || product == "بطاقات الائتمان"
             val unit = when (product) { "العملاء الجدد" -> "عميل"; "بطاقات الائتمان" -> "بطاقة"; else -> "جنيه" }
