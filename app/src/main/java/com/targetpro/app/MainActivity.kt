@@ -67,10 +67,13 @@ private fun TargetProApp() {
     var showAudit by remember { mutableStateOf(false) }
     var showBackup by remember { mutableStateOf(false) }
     var showExcusedCustomers by remember { mutableStateOf(false) }
+    var showGlobalSearch by remember { mutableStateOf(false) }
+    var globalSearchQuery by remember { mutableStateOf("") }
     var showExitConfirmation by remember { mutableStateOf(false) }
     BackHandler {
         when {
             showExitConfirmation -> showExitConfirmation = false
+            showGlobalSearch -> showGlobalSearch = false
             showBackup -> showBackup = false
             showExcusedCustomers -> showExcusedCustomers = false
             showAudit -> showAudit = false
@@ -101,16 +104,22 @@ private fun TargetProApp() {
         Scaffold(topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) { Text("Target Pro", fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary); Text("إدارة المستهدفات والأداء", fontSize = 10.sp, lineHeight = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                IconButton(onClick = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = {
+                        showGlobalSearch = true
+                        showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false
+                    }) { Icon(Icons.Default.Search, contentDescription = "البحث الشامل", tint = MaterialTheme.colorScheme.primary) }
+                    IconButton(onClick = {
                     dark = !dark
                     appSettings.edit().putBoolean("dark_mode", dark).apply()
-                }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange, modifier = Modifier.size(20.dp)) }
+                    }) { Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "تبديل المظهر", tint = Orange, modifier = Modifier.size(20.dp)) }
+                }
             }
         }, bottomBar = {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الأقساط", "المزيد").forEachIndexed { i, label ->
                 NavigationBarItem(
                     selected = tab == i,
-                    onClick = { tab = i; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false }, 
+                    onClick = { tab = i; globalSearchQuery = ""; showGlobalSearch = false; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false }, 
                     icon = {
                         Box(
                             Modifier.size(width = 42.dp, height = 30.dp)
@@ -130,6 +139,17 @@ private fun TargetProApp() {
             } }
         }) { padding ->
             when {
+                showGlobalSearch -> GlobalSearchScreen(globalSearchQuery) { destination, selectedQuery ->
+                    globalSearchQuery = selectedQuery
+                    showGlobalSearch = false
+                    showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false
+                    when (destination) {
+                        "customers" -> tab = 2
+                        "achievements" -> tab = 1
+                        "installments" -> tab = 3
+                        "tasks" -> { tab = 4; showTasks = true }
+                    }
+                }
                 showExcusedCustomers -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showExcusedCustomers = false }) { Text("رجوع إلى المزيد") }
                     CustomersScreen(Modifier.weight(1f), showExcusedOnly = true)
@@ -144,7 +164,7 @@ private fun TargetProApp() {
                 }
                 showTasks -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showTasks = false }) { Text("رجوع إلى المزيد") }
-                    TasksScreen()
+                    TasksScreen(globalSearchQuery)
                 }
                 showReports -> Column(Modifier.padding(padding)) {
                     TextButton(onClick = { showReports = false }) { Text("رجوع إلى المزيد") }
@@ -159,11 +179,16 @@ private fun TargetProApp() {
                     TargetPlannerScreen()
                 }
                 tab == 0 -> Dashboard(Modifier.padding(padding))
-                tab == 1 -> AchievementsScreen(Modifier.padding(padding))
-                tab == 2 -> CustomersScreen(Modifier.padding(padding))
-                tab == 3 -> InstallmentsScreen(Modifier.padding(padding))
+                tab == 1 -> AchievementsScreen(Modifier.padding(padding), globalSearchQuery)
+                tab == 2 -> CustomersScreen(Modifier.padding(padding), initialSearch = globalSearchQuery)
+                tab == 3 -> InstallmentsScreen(Modifier.padding(padding), globalSearchQuery)
                 else -> Column(Modifier.padding(padding).padding(18.dp).fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
                     Text("المزيد", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = { showGlobalSearch = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+                        Icon(Icons.Default.Search, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("البحث الشامل في البرنامج")
+                    }
                     Text("إدارة المستهدفات", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
                     Button(onClick = { showProducts = true }, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
