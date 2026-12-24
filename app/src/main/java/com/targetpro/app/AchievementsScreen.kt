@@ -40,15 +40,25 @@ private data class AchievementRecord(
     val loanDurationMonths: Int = 0,
     val phone: String = "",
     val employee: String = "",
-    val branch: String = ""
+    val branch: String = "",
+    val annualInterestRate: Double = 0.0
 )
+
+
+private fun decliningMonthlyPayment(principal: Double, annualRatePercent: Double, months: Int): Double {
+    if (principal <= 0.0 || months <= 0) return 0.0
+    val monthlyRate = annualRatePercent / 1200.0
+    if (monthlyRate == 0.0) return principal / months
+    val factor = Math.pow(1.0 + monthlyRate, -months.toDouble())
+    return principal * monthlyRate / (1.0 - factor)
+}
 
 private fun loadAchievementRecords(context: Context): List<AchievementRecord> {
     val raw = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE).getString("records", "") ?: ""
     return raw.lineSequence().mapNotNull { line ->
         val p = line.split("~")
         if (p.size < 6) null else try {
-            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "", p.getOrNull(12) ?: "", p.getOrNull(13) ?: "")
+            AchievementRecord(p[0], p[1], p[2], p[3].toDouble(), p[4], p[5], p.getOrNull(6)?.toDoubleOrNull() ?: 0.0, p.getOrNull(7) ?: "", p.getOrNull(8) ?: "", p.getOrNull(9)?.toIntOrNull() ?: 0, p.getOrNull(10)?.toIntOrNull() ?: 0, p.getOrNull(11) ?: "", p.getOrNull(12) ?: "", p.getOrNull(13) ?: "", p.getOrNull(14)?.toDoubleOrNull() ?: 0.0)
         } catch (_: Exception) { null }
     }.toList()
 }
@@ -66,7 +76,7 @@ private fun saveAchievementRecords(context: Context, records: List<AchievementRe
         listOf(it.id, it.product, safe(it.customer), it.amount.toString(), safe(it.status), safe(it.date),
             it.installmentAmount.toString(), safe(it.installmentCycle), safe(it.firstInstallmentDate),
             it.installmentCount.toString(), it.loanDurationMonths.toString(), safe(it.phone),
-            safe(it.employee), safe(it.branch)).joinToString("~")
+            safe(it.employee), safe(it.branch), it.annualInterestRate.toString()).joinToString("~")
     }
     val prefs = context.getSharedPreferences(achievementPrefsName, Context.MODE_PRIVATE)
     val saved = prefs.edit().putString("records", raw).commit()
@@ -259,8 +269,8 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
-            onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, operationDate, employee, branch ->
-                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone, employee, branch)
+            onSave = { product, customer, phone, amount, status, durationMonths, cycle, installmentAmount, annualRate, operationDate, employee, branch ->
+                val record = AchievementRecord(UUID.randomUUID().toString(), product, customer, amount, status, operationDate, installmentAmount, cycle, "", 0, durationMonths, phone, employee, branch, annualRate)
                 records.add(record)
                 if (!saveAchievementRecords(context, records)) {
                     records.removeAll { it.id == record.id }
@@ -332,7 +342,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun AddAchievementDialog(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Double, String, Int, String, Double, String, String, String) -> Unit
+    onSave: (String, String, String, Double, String, Int, String, Double, Double, String, String, String) -> Unit
 ) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("target_pro_targets", Context.MODE_PRIVATE) }
@@ -350,6 +360,7 @@ private fun AddAchievementDialog(
     var amountText by remember { mutableStateOf("") }
     var durationText by remember { mutableStateOf("12") }
     var installmentText by remember { mutableStateOf("") }
+    var annualRateText by remember { mutableStateOf("") }
     var cycle by remember { mutableStateOf("شهري") }
     var operationDate by remember { mutableStateOf(LocalDate.now().toString()) }
     var cycleMenu by remember { mutableStateOf(false) }
@@ -387,7 +398,7 @@ private fun AddAchievementDialog(
                 Box {
                     OutlinedButton(onClick = { productMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("المنتج: $product") }
                     DropdownMenu(expanded = productMenu, onDismissRequest = { productMenu = false }) {
-                        products.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { product = p; productMenu = false; amountText = ""; durationText = "12"; installmentText = ""; cycle = "شهري"; error = "" }) }
+                        products.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { product = p; productMenu = false; amountText = ""; durationText = "12"; installmentText = ""; annualRateText = ""; cycle = "شهري"; error = "" }) }
                     }
                 }
                 OutlinedTextField(customer, { customer = it; error = "" }, label = { Text(if (product == "العملاء الجدد") "اسم العميل / صاحب الحساب" else "اسم العميل أو وصف العملية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -409,8 +420,13 @@ private fun AddAchievementDialog(
                             }
                         }
                     }
-                    OutlinedTextField(installmentText, { installmentText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القسط الواحد بالجنيه") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("سيتم حساب عدد الأقساط تلقائيًا من مدة القرض والدورية.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(annualRateText, { annualRateText = normalizeDigits(it); error = "" }, label = { Text("معدل الفائدة السنوي المتناقص (%)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    val previewPrincipal = parseLocalizedDouble(amountText) ?: 0.0
+                    val previewMonths = parseLocalizedInt(durationText) ?: 0
+                    val previewRate = parseLocalizedDouble(annualRateText) ?: 0.0
+                    val previewPayment = if (previewPrincipal > 0 && previewMonths > 0) decliningMonthlyPayment(previewPrincipal, previewRate, previewMonths) else 0.0
+                    if (previewPayment > 0) Text("القسط الشهري الثابت المتوقع: ${englishNumber(previewPayment)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("سيتم إنشاء جدول شهري يوضح أصل القسط والفائدة المتناقصة والرصيد بعد تسجيل الصرف.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (requiresApproval) Text(if (product == "بطاقات الائتمان") "طلب البطاقة سيظل غير محتسب حتى تأكيد إصدارها، وقد يتم رفضه." else "طلب القرض سيظل غير محتسب حتى تغيّر حالته إلى «تم الصرف».", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 else Text("سيُسجل الإنجاز مباشرة بمجرد الحفظ.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
@@ -426,9 +442,9 @@ private fun AddAchievementDialog(
                     runCatching { LocalDate.parse(operationDate) }.isFailure -> error = "اختر تاريخ تحقيق العملية من التقويم."
                     isCount && amount % 1.0 != 0.0 -> error = "العدد يجب أن يكون رقمًا صحيحًا بدون كسور."
                     isLoan && (parseLocalizedInt(durationText) == null || (parseLocalizedInt(durationText) ?: 0) !in 1..600) -> error = "أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
-                    isLoan && (parseLocalizedDouble(installmentText) == null || (parseLocalizedDouble(installmentText) ?: 0.0) <= 0) -> error = "أدخل مبلغ قسط صحيحًا أكبر من صفر."
-                    isLoan && cycle != "دفعة واحدة" && parseLocalizedInt(durationText)!! % (when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }) != 0 -> error = "مدة القرض يجب أن تقبل القسمة على دورية القسط بالشهور."
-                     else -> onSave(product, customer.trim(), phone.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) cycle else "", if (isLoan) parseLocalizedDouble(installmentText) ?: 0.0 else 0.0, operationDate, "", "")
+                    isLoan && (parseLocalizedDouble(annualRateText) == null || (parseLocalizedDouble(annualRateText) ?: -1.0) < 0 || (parseLocalizedDouble(annualRateText) ?: 101.0) > 100) -> error = "أدخل معدل فائدة سنوي من 0 إلى 100%."
+                    isLoan && cycle != "شهري" -> error = "جدول الفائدة المتناقصة يعتمد السداد الشهري فقط."
+                     else -> onSave(product, customer.trim(), phone.trim(), amount, if (requiresApproval) "قيد الإجراء" else "محقق", if (isLoan) parseLocalizedInt(durationText) ?: 0 else 0, if (isLoan) "شهري" else "", 0.0, if (isLoan) parseLocalizedDouble(annualRateText) ?: 0.0 else 0.0, operationDate, "", "")
                 }
             }) { Text("حفظ العملية") }
         },
