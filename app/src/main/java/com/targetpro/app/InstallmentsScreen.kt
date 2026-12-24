@@ -250,164 +250,231 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     var statusMenu by remember { mutableStateOf(false) }
     var loanMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+
     val month = try { YearMonth.parse(selectedMonth) } catch (_: Exception) { YearMonth.now() }
-    // Paid installments remain in local history, but disappear from the active follow-up list.
-    val visible = entries.withIndex().filter { indexed ->
-        val item = indexed.value
-        item.loanType in installmentLoanTypes &&
-            (allMonths || YearMonth.from(item.dueDate) == month) &&
-            when (statusFilter) {
-                "لم يتم السداد" -> item.paid <= 0.004
-                "تم السداد جزئيًا" -> item.paid > 0.004 && !item.isPaid
-                "تم السداد كليًا" -> item.isPaid
-                else -> true
-            } &&
-            (loanFilter == "كل أنواع القروض" || item.loanType == loanFilter)
-    }.let { list ->
-        when (sortOrder) {
-            "أكبر مبلغ متبقٍ" -> list.sortedByDescending { installmentArrearsFor(entries, it.value, today).dueAmount }
-            "نوع القرض" -> list.sortedWith(compareBy<IndexedValue<InstallmentEntry>> { it.value.loanType }.thenBy { it.value.dueDate })
-            "الأقدم استحقاقًا" -> list.sortedBy { it.value.dueDate }
-            else -> list.sortedWith(
-                compareByDescending<IndexedValue<InstallmentEntry>> { installmentArrearsFor(entries, it.value, today).overdueCount > 0 }
-                    .thenByDescending { installmentArrearsFor(entries, it.value, today).daysLate }
-                    .thenBy { it.value.dueDate }
+    var searchExpanded by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var filterExpanded by remember { mutableStateOf(false) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val alphabet = listOf("ا","أ","إ","آ","ب","ت","ث","ج","ح","خ","د","ذ","ر","ز","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ك","ل","م","ن","ه","و","ي")
+    val filteredGroups = entries.withIndex()
+        .filter { indexed ->
+            val item = indexed.value
+            item.loanType in installmentLoanTypes &&
+                (allMonths || YearMonth.from(item.dueDate) == month) &&
+                when (statusFilter) {
+                    "لم يتم السداد" -> item.paid <= 0.004
+                    "تم السداد جزئيًا" -> item.paid > 0.004 && !item.isPaid
+                    "تم السداد كليًا" -> item.isPaid
+                    else -> true
+                } &&
+                (loanFilter == "كل أنواع القروض" || item.loanType == loanFilter)
+        }
+        .groupBy { indexed ->
+            phoneDigits(indexed.value.phone).takeLast(10) + "|" + indexed.value.customer.trim().lowercase()
+        }
+        .values
+        .map { group -> group.sortedBy { it.value.dueDate } }
+        .filter { group ->
+            searchQuery.isBlank() || group.any { indexed ->
+                val item = indexed.value
+                item.customer.contains(searchQuery.trim(), ignoreCase = true) ||
+                    item.phone.contains(searchQuery.trim(), ignoreCase = true) ||
+                    item.loanType.contains(searchQuery.trim(), ignoreCase = true)
+            }
+        }
+        .let { groups ->
+            when (sortOrder) {
+                "أكبر مبلغ متبقٍ" -> groups.sortedByDescending { g -> g.sumOf { it.value.remaining } }
+                "نوع القرض" -> groups.sortedBy { g -> g.first().value.loanType }
+                "الأقدم استحقاقًا" -> groups.sortedBy { g -> g.minOfOrNull { it.value.dueDate } ?: LocalDate.MAX }
+                else -> groups.sortedWith(
+                    compareByDescending<List<IndexedValue<InstallmentEntry>>> { g ->
+                        g.any { !it.value.isPaid && it.value.dueDate.isBefore(today) }
+                    }.thenBy { g -> g.filter { !it.value.isPaid }.minOfOrNull { it.value.dueDate } ?: LocalDate.MAX }
+                )
+            }
+        }
+    val overdueCount = filteredGroups.sumOf { group -> group.count { !it.value.isPaid && it.value.dueDate.isBefore(today) } }
+    val alphabetTargets = filteredGroups.map { it.first().value.customer.trim() }
+    val alphabetIndex = alphabetTargets.mapIndexedNotNull { index, name ->
+        val first = name.firstOrNull()?.toString()
+        if (first != null) first to index else null
+    }.toMap()
+
+    Column(modifier.fillMaxSize().padding(horizontal = 10.dp).padding(top = 8.dp, bottom = 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            IconButton(onClick = { listState.animateScrollToItem(0) }) { Text("⇧", style = MaterialTheme.typography.titleLarge) }
+            IconButton(onClick = { listState.animateScrollToItem((filteredGroups.size - 1).coerceAtLeast(0)) }, enabled = filteredGroups.isNotEmpty()) { Text("⇩", style = MaterialTheme.typography.titleLarge) }
+            Box {
+                IconButton(onClick = { sortMenu = true }) { Text("⇅", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                    listOf("المتأخرون أولًا", "الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
+                        DropdownMenuItem(text = { Text(option) }, onClick = { sortOrder = option; sortMenu = false })
+                    }
+                }
+            }
+            Box {
+                IconButton(onClick = { filterExpanded = !filterExpanded }) { Text("⚙", style = MaterialTheme.typography.titleLarge) }
+            }
+            IconButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", style = MaterialTheme.typography.headlineSmall) }
+            IconButton(onClick = { showAdd = true }) { Text("＋", style = MaterialTheme.typography.titleLarge) }
+        }
+        if (searchExpanded) {
+            OutlinedTextField(
+                value = searchQuery, onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                singleLine = true, placeholder = { Text("ابحث بالاسم أو الهاتف أو نوع القرض") },
+                trailingIcon = { IconButton(onClick = { searchQuery = "" }) { Text("×") } }
             )
         }
-    }
-    val overdueCount = visible.count { it.value.dueDate.isBefore(today) }
-
-    Column(modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 24.dp, bottom = 12.dp)) {
-        Text("متابعة الأقساط", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("يعرض كل العملاء وجداولهم افتراضيًا، مع تقديم المتأخرين وإظهار إجمالي المستحقات المتراكمة.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
+        if (filterExpanded) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(statusFilter, style = MaterialTheme.typography.labelSmall) }
+                    DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                        listOf("الكل", "لم يتم السداد", "تم السداد جزئيًا", "تم السداد كليًا").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { statusFilter = option; statusMenu = false })
+                        }
+                    }
+                }
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(loanFilter, style = MaterialTheme.typography.labelSmall) }
+                    DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
+                        (listOf("كل أنواع القروض") + installmentLoanTypes).forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { loanFilter = option; loanMenu = false })
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                OutlinedButton(onClick = { allMonths = !allMonths }, modifier = Modifier.weight(1f)) {
+                    Text(if (allMonths) "كل الشهور" else "الشهر المحدد", style = MaterialTheme.typography.labelSmall)
+                }
+                Box(Modifier.weight(1f)) {
+                    OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(monthNames[selectedMonthNumber - 1], style = MaterialTheme.typography.labelSmall) }
+                    DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
+                        monthNames.forEachIndexed { index, name ->
+                            DropdownMenuItem(text = { Text(name) }, onClick = {
+                                selectedMonthNumber = index + 1
+                                val year = selectedYearText.toIntOrNull() ?: YearMonth.now().year
+                                selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
+                                monthMenu = false
+                            })
+                        }
+                    }
+                }
+                OutlinedTextField(selectedYearText, { value ->
+                    selectedYearText = normalizeDigits(value).filter { it.isDigit() }
+                    val year = selectedYearText.toIntOrNull()
+                    if (year != null && year in 2000..2100) selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
+                }, modifier = Modifier.weight(0.8f), label = { Text("السنة") }, singleLine = true)
+            }
+        }
         if (Build.VERSION.SDK_INT >= 33 && !notificationsAllowed) {
-            OutlinedButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("تفعيل تنبيهات الأقساط المستحقة والمتأخرة")
+            TextButton(onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) {
+                Text("تفعيل تنبيهات الأقساط")
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { allMonths = !allMonths }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (allMonths) "عرض كل الشهور والعملاء" else "تصفية حسب الشهر المحدد")
-            }
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("العملاء: ${filteredGroups.size}", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            Text("الأقساط المتأخرة: $overdueCount", color = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1.4f)) {
-                OutlinedButton(onClick = { monthMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("الشهر: " + monthNames[selectedMonthNumber - 1]) }
-                DropdownMenu(expanded = monthMenu, onDismissRequest = { monthMenu = false }) {
-                    monthNames.forEachIndexed { index, name ->
-                        DropdownMenuItem(text = { Text(name) }, onClick = {
-                            selectedMonthNumber = index + 1
-                            val year = selectedYearText.toIntOrNull() ?: YearMonth.now().year
-                            selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
-                            monthMenu = false
-                        })
-                    }
-                }
-            }
-            OutlinedTextField(selectedYearText, { value ->
-                selectedYearText = normalizeDigits(value).filter { it.isDigit() }
-                val year = selectedYearText.toIntOrNull()
-                if (year != null && year in 2000..2100) selectedMonth = YearMonth.of(year, selectedMonthNumber).toString()
-            }, label = { Text("السنة الميلادية") }, singleLine = true, modifier = Modifier.weight(1f))
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { statusMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(statusFilter) }
-                DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
-                    listOf("الكل", "لم يتم السداد", "تم السداد جزئيًا", "تم السداد كليًا").forEach { option ->
-                        DropdownMenuItem(text = { Text(option) }, onClick = { statusFilter = option; statusMenu = false })
-                    }
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(loanFilter) }
-                DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
-                    (listOf("كل أنواع القروض") + installmentLoanTypes).forEach { option ->
-                        DropdownMenuItem(text = { Text(option) }, onClick = { loanFilter = option; loanMenu = false })
-                    }
-                }
-            }
-        }
-        Box(Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { sortMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("ترتيب: $sortOrder") }
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                listOf("المتأخرون أولًا", "الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
-                    DropdownMenuItem(text = { Text(option) }, onClick = { sortOrder = option; sortMenu = false })
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("النتائج: ${visible.size}", fontWeight = FontWeight.SemiBold)
-            Text("المتأخر: $overdueCount", color = if (overdueCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-        }
-        Button(onClick = { showAdd = true }, modifier = Modifier.fillMaxWidth()) { Text("＋ إضافة عميل / جدول أقساط") }
-        if (visible.isEmpty()) {
-            Text("لا توجد أقساط عليها مبالغ لهذا الشهر.", modifier = Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (filteredGroups.isEmpty()) {
+            Text("لا توجد نتائج مطابقة للبحث أو الفلاتر.", modifier = Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            LazyColumn(Modifier.weight(1f).padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(visible, key = { it.index }) { indexed ->
-                    val item = indexed.value
-                    val late = if (item.dueDate.isBefore(today)) ChronoUnit.DAYS.between(item.dueDate, today).toInt() else 0
-                    var expanded by remember(item.customer, item.dueDate, item.number) { mutableStateOf(false) }
-                    Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.customer, fontWeight = FontWeight.Bold)
-                                    Text("الهاتف: ${displayInstallmentPhone(item.phone)}", style = MaterialTheme.typography.bodySmall)
-                                    Text("القسط: ${money(item.amount)} جنيه", style = MaterialTheme.typography.bodySmall)
-                                    val arrears = installmentArrearsFor(entries, item, today)
-                                    if (arrears.dueAmount > 0.004) {
-                                        Text("إجمالي المستحق حتى اليوم: ${money(arrears.dueAmount)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-                                        if (arrears.overdueCount > 0) {
-                                            Text("متأخر في ${arrears.overdueCount} قسط • ${arrears.daysLate} يوم", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                                        } else {
-                                            Text("مستحق اليوم", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
-                                        }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(filteredGroups, key = { group -> group.first().index }) { group ->
+                        val customer = group.first().value.customer
+                        val customerEntries = group.map { it.value }
+                        val allCustomerEntries = entries.filter {
+                            it.customer.trim().equals(customer.trim(), ignoreCase = true) &&
+                                phoneDigits(it.phone).takeLast(10) == phoneDigits(group.first().value.phone).takeLast(10)
+                        }
+                        val dueNow = allCustomerEntries.filter { !it.isPaid && !it.dueDate.isAfter(today) }
+                        val overdue = dueNow.filter { it.dueDate.isBefore(today) }
+                        val paidEntries = allCustomerEntries.filter { it.paid > 0.004 }
+                        val totalPaid = allCustomerEntries.sumOf { it.paid }
+                        val totalRemaining = allCustomerEntries.sumOf { it.remaining }
+                        val lastPaidDate = paidEntries.flatMap { item ->
+                            item.paymentLog.split(";").mapNotNull { log ->
+                                val dateText = log.substringBefore(":").trim()
+                                runCatching { LocalDate.parse(dateText) }.getOrNull()
+                            }
+                        }.maxOrNull()
+                        val nextDue = allCustomerEntries.filter { !it.isPaid }.minByOrNull { it.dueDate }
+                        var expanded by remember(customer, group.first().value.phone) { mutableStateOf(false) }
+                        Card(Modifier.fillMaxWidth().clickable { expanded = !expanded }) {
+                            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(customer, fontWeight = FontWeight.Bold)
+                                        Text("الهاتف: ${displayInstallmentPhone(group.first().value.phone)}", style = MaterialTheme.typography.bodySmall)
+                                        Text("إجمالي الأقساط: ${allCustomerEntries.size} • المسدد بالكامل: ${allCustomerEntries.count { it.isPaid }}", style = MaterialTheme.typography.bodySmall)
+                                        Text("إجمالي المدفوع: ${money(totalPaid)} ج • المتبقي: ${money(totalRemaining)} ج", style = MaterialTheme.typography.bodySmall)
+                                        Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                        Text("آخر سداد: ${lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                        Text("المستحق الآن", style = MaterialTheme.typography.labelSmall)
+                                        Text("${money(dueNow.sumOf { it.remaining })} ج", color = if (dueNow.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                        Text("مدة التأخير: ${overdue.minOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() }?.let { overdue.maxOf { row -> ChronoUnit.DAYS.between(row.dueDate, today).toInt() } } ?: 0} يوم", style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                                    Text("${money(item.remaining)} جنيه", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
-                                    Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
+                                if (expanded) {
+                                    HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                                    customerEntries.sortedBy { it.dueDate }.forEach { item ->
+                                        val originalIndex = entries.indexOfFirst { it === item || (it.customer == item.customer && it.phone == item.phone && it.dueDate == item.dueDate && it.number == item.number && it.loanType == item.loanType) }
+                                        val isNext = nextDue != null && item.dueDate == nextDue.dueDate && item.number == nextDue.number && item.loanType == nextDue.loanType
+                                        val isLastPaid = paidEntries.maxByOrNull { it.dueDate }?.let { it.dueDate == item.dueDate && it.number == item.number && it.loanType == item.loanType } == true
+                                        val rowColor = when {
+                                            isNext -> MaterialTheme.colorScheme.tertiaryContainer
+                                            isLastPaid -> MaterialTheme.colorScheme.secondaryContainer
+                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        }
+                                        Card(colors = CardDefaults.cardColors(containerColor = rowColor), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                            Column(Modifier.padding(8.dp)) {
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                    Text("قسط ${item.number} من ${item.total}", fontWeight = FontWeight.SemiBold)
+                                                    Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
+                                                }
+                                                Text("القسط: ${money(item.amount)} ج • أصل: ${money(item.principalAmount)} ج • فائدة: ${money(item.interestAmount)} ج")
+                                                Text("المسدد: ${money(item.paid)} ج • المتبقي: ${money(item.remaining)} ج")
+                                                Text(when {
+                                                    item.isPaid -> if (isLastPaid) "آخر قسط تم سداده" else "تم السداد"
+                                                    item.dueDate.isBefore(today) -> "متأخر ${ChronoUnit.DAYS.between(item.dueDate, today)} يوم"
+                                                    item.dueDate == today -> "مستحق اليوم"
+                                                    else -> "لم يحن موعده"
+                                                }, color = when { isNext -> MaterialTheme.colorScheme.tertiary; isLastPaid -> MaterialTheme.colorScheme.secondary; item.dueDate.isBefore(today) && !item.isPaid -> MaterialTheme.colorScheme.error; else -> MaterialTheme.colorScheme.onSurfaceVariant })
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Button(onClick = { fullPaymentIndex = originalIndex }, modifier = Modifier.weight(1f), enabled = !item.isPaid) { Text("سداد كلي") }
+                                                    OutlinedButton(onClick = { partialIndex = originalIndex }, modifier = Modifier.weight(1f), enabled = !item.isPaid) { Text("سداد جزئي") }
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    OutlinedButton(onClick = { editPhoneIndex = originalIndex }, modifier = Modifier.weight(1f)) { Text("الهاتف") }
+                                                    OutlinedButton(onClick = { if (item.phone.isBlank()) Toast.makeText(context, "أضف رقم الهاتف أولاً", Toast.LENGTH_LONG).show() else openPhoneDialer(context, item.phone) }, modifier = Modifier.weight(1f)) { Text("اتصال") }
+                                                    OutlinedButton(onClick = { if (item.phone.isBlank()) Toast.makeText(context, "أضف رقم الهاتف أولاً", Toast.LENGTH_LONG).show() else openWhatsApp(context, item.phone) }, modifier = Modifier.weight(1f)) { Text("واتساب") }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Text("اضغط لعرض تفاصيل كل الأقساط والسداد", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
-                            if (expanded) {
-                                HorizontalDivider(Modifier.padding(vertical = 7.dp))
-                                Text("الهاتف: ${displayInstallmentPhone(item.phone)}")
-                                Text("نوع القرض: ${item.loanType}")
-                                Text("القسط ${item.number} من ${item.total}")
-                                Text("المسدد: ${money(item.paid)} جنيه", color = MaterialTheme.colorScheme.primary)
-                                if (item.principalAmount > 0.0 || item.interestAmount > 0.0) {
-                                    Text("أصل القسط: ${money(item.principalAmount)} جنيه • الفائدة: ${money(item.interestAmount)} جنيه")
-                                    Text("رصيد الأصل قبل القسط: ${money(item.openingBalance)} جنيه", style = MaterialTheme.typography.bodySmall)
-                                }
-                                Text("المتبقي: ${money(item.remaining)} جنيه", fontWeight = FontWeight.Bold)
-                                Text(if (late > 0) "متأخر $late يوم" else if (item.dueDate == today) "مستحق اليوم" else "لم يحن موعده",
-                                    color = if (late > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { fullPaymentIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("تم السداد كليًا") }
-                                    OutlinedButton(onClick = { partialIndex = indexed.index }, modifier = Modifier.weight(1f)) { Text("سداد جزئي") }
-                                }
-                                OutlinedButton(onClick = { editPhoneIndex = indexed.index }, modifier = Modifier.fillMaxWidth()) { Text(if (item.phone.isBlank()) "＋ إضافة رقم الهاتف" else "تعديل رقم الهاتف") }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = {
-                                        if (item.phone.isBlank()) {
-                                            Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            openPhoneDialer(context, item.phone)
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("اتصال") }
-                                    OutlinedButton(onClick = {
-                                        if (item.phone.isBlank()) {
-                                            Toast.makeText(context, "أضف رقم هاتف العميل أولاً من بيانات العميل", Toast.LENGTH_LONG).show()
-                                        } else {
-                                            openWhatsApp(context, item.phone)
-                                        }
-                                    }, modifier = Modifier.weight(1f)) { Text("واتساب") }
-                                }
-                            } else {
-                                Text("اضغط لعرض التفاصيل", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
+                        }
+                    }
+                }
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.width(18.dp).fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
+                ) {
+                    alphabet.forEach { letter ->
+                        val target = alphabetIndex[letter]
+                        if (target != null) {
+                            Text(letter, modifier = Modifier.clickable { listState.animateScrollToItem(target) }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
