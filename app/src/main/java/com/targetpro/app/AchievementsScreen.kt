@@ -465,12 +465,23 @@ private fun DisbursementScheduleDialog(
     var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
     var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.ifBlank { "شهري" }) }
     var cycleMenu by remember { mutableStateOf(false) }
-    var firstDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
-    var disbursementDate by remember(record.id) { mutableStateOf(LocalDate.now().toString()) }
+    val suggestedDisbursementDate = runCatching { LocalDate.parse(record.date) }.getOrDefault(LocalDate.now())
+    var disbursementDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.toString()) }
+    var firstDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.plusMonths(1).toString()) }
     val durationMonths = parseLocalizedInt(durationText) ?: 0
     val monthsPerInstallment = when (cycle) { "ربع سنوي" -> 3; "نصف سنوي" -> 6; "سنوي" -> 12; else -> 1 }
     val count = if (record.annualInterestRate >= 0.0) durationMonths else if (cycle == "دفعة واحدة") 1 else if (durationMonths > 0) durationMonths / monthsPerInstallment else 0
     val calculatedPayment = if (record.annualInterestRate >= 0.0 && durationMonths > 0) decliningMonthlyPayment(record.amount, record.annualInterestRate, durationMonths) else parseLocalizedDouble(amountText) ?: 0.0
+    var previewBalance = record.amount
+    val monthlyRate = record.annualInterestRate.coerceAtLeast(0.0) / 1200.0
+    val schedulePreview = (0 until count.coerceIn(0, 600)).map { index ->
+        val opening = previewBalance
+        val interestPart = opening * monthlyRate
+        val principalPart = if (index == count - 1) opening else (calculatedPayment - interestPart).coerceAtMost(opening)
+        previewBalance = (previewBalance - principalPart).coerceAtLeast(0.0)
+        Triple(principalPart, interestPart, previewBalance)
+    }
+    val totalInterestPreview = schedulePreview.sumOf { it.second }
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     AlertDialog(
@@ -548,9 +559,23 @@ private fun DisbursementScheduleDialog(
                 Text("تاريخ الصرف الفعلي: ${targetProDisplayDate(paidDate.toString())}")
                 Text("بداية أول قسط: ${targetProDisplayDate(date.toString())}")
                 Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
-                Text("إجمالي الأقساط التقريبي: ${englishNumber(amount * count)} جنيه")
-                if (record.annualInterestRate >= 0.0) Text("سيظهر في تفاصيل كل قسط جزء أصل القرض والفائدة والرصيد المتبقي.")
-                (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate((if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)).toString())} — ${englishNumber(amount)} جنيه") }
+                Text("إجمالي أصل القرض: ${englishNumber(record.amount)} جنيه")
+                if (record.annualInterestRate >= 0.0) {
+                    Text("إجمالي الفائدة المتوقعة: ${englishNumber(totalInterestPreview)} جنيه")
+                    Text("إجمالي المبلغ المستحق: ${englishNumber(record.amount + totalInterestPreview)} جنيه")
+                    Text("تفاصيل جدول السداد (أصل + فائدة + الرصيد المتبقي):", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+                    schedulePreview.forEachIndexed { index, row ->
+                        val dueDate = date.plusMonths(index.toLong())
+                        Text("قسط ${index + 1} • ${targetProDisplayDate(dueDate.toString())}")
+                        Text("أصل: ${englishNumber(row.first)} ج • فائدة: ${englishNumber(row.second)} ج • القسط: ${englishNumber(row.first + row.second)} ج")
+                        Text("الرصيد المتبقي: ${englishNumber(row.third)} ج", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    }
+                } else {
+                    Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
+                    (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate((if (cycle == "دفعة واحدة") date else date.plusMonths(monthsPerInstallment.toLong() * n)).toString())} — ${englishNumber(amount)} جنيه") }
+                }
+                if (date.isBefore(paidDate)) Text("تنبيه: تاريخ أول قسط يسبق تاريخ الصرف المختار؛ راجع التاريخين قبل التأكيد.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                Text("راجع مبلغ القرض والمدة والفائدة والتواريخ، ولن يتم اعتماد الصرف إلا بعد التأكيد النهائي.", modifier = Modifier.padding(top = 8.dp))
                 Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
             } },
             confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, cycle, date, count, phoneText.trim(), durationMonths, paidDate) }) { Text("تأكيد الصرف والحفظ") } },
