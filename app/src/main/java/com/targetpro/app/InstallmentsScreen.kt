@@ -269,10 +269,10 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     var sortOrder by remember { mutableStateOf("المتأخرون أولًا") }
     var statusMenu by remember { mutableStateOf(false) }
     var loanMenu by remember { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
+
 
     val month = try { YearMonth.parse(selectedMonth) } catch (_: Exception) { YearMonth.now() }
-    var searchExpanded by remember { mutableStateOf(false) }
+
     var searchQuery by remember { mutableStateOf("") }
     var filterExpanded by remember { mutableStateOf(false) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -324,31 +324,17 @@ fun InstallmentsScreen(modifier: Modifier = Modifier) {
     }.toMap()
 
     Column(modifier.fillMaxSize().padding(horizontal = 10.dp).padding(top = 8.dp, bottom = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            IconButton(onClick = { scrollScope.launch { listState.animateScrollToItem(0) } }) { Text("⇧", style = MaterialTheme.typography.titleLarge) }
-            IconButton(onClick = { scrollScope.launch { listState.animateScrollToItem((filteredGroups.size - 1).coerceAtLeast(0)) } }, enabled = filteredGroups.isNotEmpty()) { Text("⇩", style = MaterialTheme.typography.titleLarge) }
-            Box {
-                IconButton(onClick = { sortMenu = true }) { Text("⇅", style = MaterialTheme.typography.titleLarge) }
-                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                    listOf("المتأخرون أولًا", "الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض").forEach { option ->
-                        DropdownMenuItem(text = { Text(option) }, onClick = { sortOrder = option; sortMenu = false })
-                    }
-                }
-            }
-            Box {
-                IconButton(onClick = { filterExpanded = !filterExpanded }) { Text("⚙", style = MaterialTheme.typography.titleLarge) }
-            }
-            IconButton(onClick = { searchExpanded = !searchExpanded; if (!searchExpanded) searchQuery = "" }) { Text("⌕", style = MaterialTheme.typography.headlineSmall) }
-            IconButton(onClick = { showAdd = true }) { Text("＋", style = MaterialTheme.typography.titleLarge) }
-        }
-        if (searchExpanded) {
-            OutlinedTextField(
-                value = searchQuery, onValueChange = { searchQuery = it },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
-                singleLine = true, placeholder = { Text("ابحث بالاسم أو الهاتف أو نوع القرض") },
-                trailingIcon = { IconButton(onClick = { searchQuery = "" }) { Text("×") } }
-            )
-        }
+        TargetProListTools(
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
+            searchHint = "ابحث بالاسم أو الهاتف أو نوع القرض",
+            onFilterClick = { filterExpanded = !filterExpanded },
+            sortOptions = listOf("المتأخرون أولًا", "الأقدم استحقاقًا", "أكبر مبلغ متبقٍ", "نوع القرض"),
+            onSortSelected = { sortOrder = it },
+            onScrollToTop = { scrollScope.launch { listState.animateScrollToItem(0) } },
+            onScrollToEnd = { if (filteredGroups.isNotEmpty()) scrollScope.launch { listState.animateScrollToItem(filteredGroups.lastIndex) } },
+            addAction = { showAdd = true }
+        )
         if (filterExpanded) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(Modifier.weight(1f)) {
