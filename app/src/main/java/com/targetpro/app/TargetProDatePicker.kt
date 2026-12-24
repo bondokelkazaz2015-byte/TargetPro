@@ -39,7 +39,7 @@ fun TargetProDatePickerField(
 ) {
     var showPicker by remember { mutableStateOf(false) }
     val selectedDate = remember(value, storageFormat) {
-        runCatching { LocalDate.parse(value, storageFormat) }.getOrNull()
+        runCatching { LocalDate.parse(value, storageFormat) }.getOrNull()\n            ?: runCatching { LocalDate.parse(value) }.getOrNull()
     }
     val initialMillis = (selectedDate ?: LocalDate.now())
         .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
