@@ -80,6 +80,7 @@ private fun periodReportRows(c:Context):List<List<String>>{
  }
  return output
 }
+private fun reportDisplayRows(rows: List<List<String>>): List<List<String>> = rows.map { row -> if (row.size > 3) row.toMutableList().also { it[3] = targetProDisplayDate(row[3]) } else row }
 private fun reportSummaryRows(rows: List<List<String>>): List<List<String>> {
  val grouped = rows.groupBy { it[0] }.toSortedMap()
  val result = mutableListOf(listOf("المنتج", "إجمالي المحقق (جنيه/عدد حسب المنتج)", "عدد العمليات"))
@@ -91,7 +92,7 @@ private fun reportSummaryRows(rows: List<List<String>>): List<List<String>> {
 }
 private fun csvText(c:Context, selectedRows: List<List<String>>):String {
  val summary = reportSummaryRows(selectedRows)
- val details = listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع")) + selectedRows
+ val details = listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع")) + reportDisplayRows(selectedRows)
  return (listOf(listOf("ملخص التقرير")) + summary + listOf(emptyList()) + listOf(listOf("تفاصيل العمليات")) + details).joinToString("\n") { row ->
   row.joinToString(",") { v -> "\"" + v.replace("\"","\"\"") + "\"" }
  }
@@ -174,7 +175,7 @@ private fun writePdf(c:Context,uri:Uri, selectedRows: List<List<String>>) {
  val doc=PdfDocument()
  try {
   val summary=reportSummaryRows(selectedRows)
-  val details=listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع"))+selectedRows
+  val details=listOf(listOf("المنتج","العميل","المبلغ بالجنيه","تاريخ الصرف","الموظف","الفرع"))+reportDisplayRows(selectedRows)
   val paint=android.text.TextPaint(Paint.ANTI_ALIAS_FLAG).apply{textSize=13f}
   var pageNumber=0
   var page:PdfDocument.Page?=null
