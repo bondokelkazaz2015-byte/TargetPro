@@ -821,20 +821,23 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
     }
 
     if (showAdd) {
-        AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, loanType, amount, cycle, firstDate, count ->
-            // Manual one-time schedules also produce exactly one installment.
-            val effectiveCount = if (cycle == "دفعة واحدة") 1 else count.coerceAtLeast(1)
+        AddInstallmentScheduleDialog(onDismiss = { showAdd = false }, onSave = { customer, phone, loanType, calculation ->
             val scheduleId = UUID.randomUUID().toString()
-            val generated = (0 until effectiveCount).map { index ->
-                val due = if (cycle == "دفعة واحدة") firstDate else firstDate.plusMonths(cycleMonths(cycle) * index)
-                InstallmentEntry(customer, phone, due, amount, index + 1, effectiveCount, loanType = loanType, scheduleId = scheduleId)
+            val generated = calculation.rows.map { row ->
+                InstallmentEntry(customer, phone, row.dueDate, row.installment, row.number, calculation.rows.size,
+                    loanType = loanType, principalAmount = row.principal, interestAmount = row.interest,
+                    openingBalance = row.openingBalance, scheduleId = scheduleId)
             }
-            entries.addAll(generated)
-            saveInstallments(context, entries)
-            recordAudit(context,"جدول أقساط",customer,"إضافة","نوع القرض / المبلغ / الدورية / عدد الأقساط","",loanType+" / "+money(amount)+" / "+cycle+" / "+count)
-            recordCustomerInteraction(context,customer,phone,"إضافة جدول أقساط يدوي","$loanType • مبلغ القسط: ${money(amount)} جنيه • الدورية: $cycle • أول استحقاق: $firstDate • عدد الأقساط: $count")
-            Toast.makeText(context, "تم إنشاء جدول من ${generated.size} قسط", Toast.LENGTH_LONG).show()
-            showAdd = false
+            val candidate = entries.toList() + generated
+            if (saveInstallments(context, candidate)) {
+                entries.clear(); entries.addAll(candidate)
+                recordAudit(context, "جدول أقساط", customer, "إضافة قرض بجدول محسوب", "أصل القرض / الفائدة / الدورية / عدد الأقساط",
+                    money(calculation.principal), money(calculation.totalPaid) + " / " + calculation.cycle + " / " + calculation.rows.size)
+                recordCustomerInteraction(context, customer, phone, "إضافة قرض بجدول محسوب",
+                    "$loanType • أصل القرض: ${money(calculation.principal)} جنيه • القسط: ${money(calculation.installmentAmount)} جنيه • الفائدة: ${money(calculation.totalInterest)} جنيه • إجمالي السداد: ${money(calculation.totalPaid)} جنيه")
+                Toast.makeText(context, "تم إنشاء جدول من ${generated.size} قسط محسوب", Toast.LENGTH_LONG).show()
+                showAdd = false
+            } else Toast.makeText(context, "تعذر حفظ جدول القرض. لم يتم تغيير البيانات.", Toast.LENGTH_LONG).show()
         })
     }
 }
