@@ -602,7 +602,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
     }
 
     if (showBulkPayment && bulkSelectedIndices.isNotEmpty()) {
-        val validIndices = bulkSelectedIndices.filter { it in entries.indices && !entries[it].isPaid }
+        val validIndices = bulkSelectedIndices.filter { it in entries.indices && !entries[it].isPaid && !entries[it].dueDate.isAfter(LocalDate.now()) }
         val totalRemaining = validIndices.sumOf { entries[it].remaining }
         AlertDialog(
             onDismissRequest = { showBulkPayment = false },
