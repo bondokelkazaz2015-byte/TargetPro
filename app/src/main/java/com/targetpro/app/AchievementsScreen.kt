@@ -261,6 +261,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
     val context = LocalContext.current
     val records = remember { mutableStateListOf<AchievementRecord>().apply { addAll(loadAchievementRecords(context)) } }
     var showAdd by remember { mutableStateOf(false) }
+    var pendingCustomerDelete by remember { mutableStateOf<AchievementRecord?>(null) }
     var pendingStatus by remember { mutableStateOf<String?>(null) }
     var selectedRecord by remember { mutableStateOf<String?>(null) }
     var showDisbursementForm by remember { mutableStateOf(false) }
@@ -310,6 +311,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                             Text(record.customer)
                             Text(if (record.product == "العملاء الجدد") "عدد العملاء: ${englishNumber(record.amount)}" else if (record.product == "بطاقات الائتمان") "عدد البطاقات: ${englishNumber(record.amount)}" else "المبلغ: ${englishNumber(record.amount)} جنيه")
                             Text("التاريخ: ${targetProDisplayDate(record.date)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            TextButton(onClick = { pendingCustomerDelete = record }) { Text("حذف بيانات العميل بالكامل") }
                             if (record.product in approvalProducts && record.status != "تم الصرف" && record.status != "مرفوض") {
                                 OutlinedButton(onClick = { selectedRecord = record.id; if (record.product in loanProducts) showDisbursementForm = true else pendingStatus = "تم الصرف" }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(if (record.product == "بطاقات الائتمان") "تأكيد إصدار البطاقة" else "تسجيل تم الصرف") }
                             }
@@ -326,6 +328,24 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
         }
     }
 
+    pendingCustomerDelete?.let { record ->
+        AlertDialog(
+            onDismissRequest = { pendingCustomerDelete = null },
+            title = { Text("حذف بيانات العميل بالكامل؟") },
+            text = { Text("سيتم حذف ${record.customer} من الإنجازات وطلبات التمويل والأقساط وسجلات السداد وسجل العملاء والمهام المرتبطة. سيظل سجل التغييرات محتفظًا بأثر الحذف.") },
+            confirmButton = { TextButton(onClick = {
+                val counts = deleteCustomerDataEverywhere(context, record.id, record.customer, record.phone)
+                if (counts == null) Toast.makeText(context, "تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة.", Toast.LENGTH_LONG).show()
+                else {
+                    records.removeAll { it.phone == record.phone || (record.phone.isBlank() && it.customer.equals(record.customer, true)) }
+                    recordAudit(context, "عميل", record.id, "حذف شامل", "الاسم / الهاتف", record.customer + " / " + record.phone, "حذف من جميع الأقسام")
+                    Toast.makeText(context, "تم حذف بيانات العميل من جميع الأقسام.", Toast.LENGTH_LONG).show()
+                    pendingCustomerDelete = null
+                }
+            }) { Text("تأكيد الحذف") } },
+            dismissButton = { TextButton(onClick = { pendingCustomerDelete = null }) { Text("إلغاء") } }
+        )
+    }
     if (showAdd) {
         AddAchievementDialog(
             onDismiss = { showAdd = false },
