@@ -586,162 +586,89 @@ private fun DisbursementScheduleDialog(
     var phoneText by remember(record.id) { mutableStateOf(record.phone) }
     var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
     var cycle by remember(record.id) { mutableStateOf("شهري") }
-    val monthsPerInstallment = 1
-    val suggestedDisbursementDate = runCatching { LocalDate.parse(record.date) }.getOrDefault(LocalDate.now())
-    var disbursementDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.toString()) }
-    var firstDate by remember(record.id) { mutableStateOf(suggestedDisbursementDate.plusMonths(1).toString()) }
+    var cycleMenu by remember { mutableStateOf(false) }
+    val suggestedStart = runCatching { LocalDate.parse(record.date) }.getOrDefault(LocalDate.now())
+    var disbursementDate by remember(record.id) { mutableStateOf(suggestedStart.toString()) }
+    var firstDate by remember(record.id) { mutableStateOf(suggestedStart.plusMonths(1).toString()) }
     val principalAmount = parseLocalizedDouble(principalText) ?: 0.0
     val annualRate = parseLocalizedDouble(annualRateText) ?: -1.0
     val durationMonths = parseLocalizedInt(durationText) ?: 0
-    val count = durationMonths
-    val calculatedPayment = if (principalAmount > 0.0 && annualRate in 0.0..100.0 && durationMonths > 0) decliningMonthlyPayment(principalAmount, annualRate, durationMonths) else 0.0
-    var previewBalance = principalAmount
-    val monthlyRate = annualRate.coerceAtLeast(0.0) / 1200.0
-    val schedulePreview = (0 until count.coerceIn(0, 600)).map { index ->
-        val opening = previewBalance
-        val interestPart = opening * monthlyRate
-        val principalPart = if (index == count - 1) opening else (calculatedPayment - interestPart).coerceAtMost(opening)
-        previewBalance = (previewBalance - principalPart).coerceAtLeast(0.0)
-        Triple(principalPart, interestPart, previewBalance)
-    }
-    val totalInterestPreview = schedulePreview.sumOf { it.second }
+    val start = runCatching { LocalDate.parse(disbursementDate) }.getOrNull()
+    val first = runCatching { LocalDate.parse(firstDate) }.getOrNull()
+    val calculation = if (start != null && first != null) calculateLoanSchedule(principalAmount, annualRate, durationMonths, cycle, start, first) else null
+    val count = calculation?.rows?.size ?: 0
     var error by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
-    var showScheduleQuestion by remember { mutableStateOf(false) }
     var showScheduleTable by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("بيانات الصرف وجدول الأقساط") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()).imePadding()) {
+            Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).imePadding()) {
                 Text("العميل: ${record.customer}", fontWeight = FontWeight.Bold)
                 Text("نوع القرض: ${record.product}")
                 OutlinedTextField(principalText, { principalText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القرض بالجنيه — قابل للتعديل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(annualRateText, { annualRateText = normalizeDigits(it); error = "" }, label = { Text("معدل الفائدة السنوي المتناقص (%)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(phoneText, { phoneText = normalizeDigits(it).filter { ch -> ch.isDigit() || ch == '+' || ch == ' ' || ch == '-' }; error = "" }, label = { Text("رقم هاتف العميل للاتصال والواتساب") }, singleLine = true)
                 OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true)
-                Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
-                Text("القسط الشهري الثابت المحسوب: ${englishNumber(calculatedPayment)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().clickable { showScheduleQuestion = true }.padding(vertical = 8.dp))
-                Text("اضغط على مبلغ القسط لعرض جدول الأقساط بالتواريخ.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box {
+                    OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
+                    DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false; error = "" }) }
+                    }
+                }
                 TargetProDatePickerField(disbursementDate, { disbursementDate = it; error = "" }, "تاريخ الصرف الفعلي — يمكن اختيار تاريخ سابق")
-                TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ بداية أول قسط")
-                Text(
-                    if (cycle == "دفعة واحدة") "عدد الأقساط: 1 فقط (دفعة واحدة)"
-                    else "عدد الأقساط المحسوب تلقائيًا: ${if (count > 0) count else "—"}",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-                if (cycle == "دفعة واحدة") {
-                    Text("سيتم إنشاء قسط واحد بتاريخ الاستحقاق المحدد، ولن تُنشأ أي أقساط شهرية أو دورية إضافية.", style = MaterialTheme.typography.bodySmall)
+                TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ أول قسط")
+                if (calculation != null) {
+                    Text("قيمة القسط $cycle: ${englishNumber(calculation.installmentAmount)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("عدد الأقساط: ${calculation.rows.size}")
+                    Text("إجمالي الفوائد: ${englishNumber(calculation.totalInterest)} جنيه")
+                    Text("إجمالي المبلغ المسدد: ${englishNumber(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+                    OutlinedButton(onClick = { showScheduleTable = true }, modifier = Modifier.fillMaxWidth()) { Text("عرض جدول الأقساط") }
                 }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val amount = calculatedPayment.takeIf { it > 0.0 }
-                val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { null }
-                val actualDisbursementDate = try { LocalDate.parse(disbursementDate) } catch (_: Exception) { null }
                 when {
                     phoneText.filter { it.isDigit() }.length !in 10..15 -> error = "أدخل رقم هاتف صحيحًا للاتصال والواتساب."
                     principalAmount <= 0.0 -> error = "أدخل مبلغ قرض صحيحًا أكبر من صفر."
                     annualRate !in 0.0..100.0 -> error = "أدخل معدل فائدة سنوي من 0 إلى 100%."
                     durationMonths !in 1..600 -> error = "أدخل مدة صحيحة من شهر إلى 600 شهر."
-                    amount == null || amount <= 0 -> error = "تعذر حساب القسط؛ راجع مبلغ القرض والفائدة والمدة."
-                    date == null -> error = "اختر تاريخ أول قسط من التقويم."
-                    actualDisbursementDate == null -> error = "اختر تاريخ الصرف من التقويم."
-                    date.isBefore(actualDisbursementDate) -> error = "تاريخ أول قسط لا يمكن أن يسبق تاريخ الصرف الفعلي."
-                    count !in 1..600 -> error = "عدد الأقساط غير صحيح."
+                    start == null || first == null -> error = "اختر تاريخ الصرف وأول قسط."
+                    first.isBefore(start) -> error = "تاريخ أول قسط لا يمكن أن يسبق تاريخ الصرف الفعلي."
+                    calculation == null -> error = "المدة يجب أن تكون متوافقة مع دورية السداد؛ مثال: 12 شهرًا للسداد ربع السنوي."
                     else -> confirm = true
                 }
             }) { Text("مراجعة وتأكيد") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
-    if (showScheduleQuestion) AlertDialog(
-        onDismissRequest = { showScheduleQuestion = false },
-        title = { Text("عرض جدول الأقساط؟") },
-        text = { Text("هل تريد عرض جدول الأقساط كاملًا بالتواريخ، مع أصل القرض والفائدة المتناقصة والرصيد المتبقي بعد كل قسط؟") },
-        confirmButton = { TextButton(onClick = { showScheduleQuestion = false; showScheduleTable = true }) { Text("عرض الجدول") } },
-        dismissButton = { TextButton(onClick = { showScheduleQuestion = false }) { Text("لاحقًا") } }
-    )
-    if (showScheduleTable) AlertDialog(
+    if (showScheduleTable && calculation != null) AlertDialog(
         onDismissRequest = { showScheduleTable = false },
         title = { Text("جدول السداد التفصيلي") },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
-                Text("ملخص التمويل", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Text("أصل القرض: ${englishNumber(principalAmount)} جنيه")
-                Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
-                Text("مدة السداد: ${durationMonths} شهر • القسط الشهري: ${englishNumber(calculatedPayment)} جنيه", fontWeight = FontWeight.Bold)
-                Text("إجمالي الفوائد: ${englishNumber(totalInterestPreview)} جنيه • إجمالي السداد: ${englishNumber(principalAmount + totalInterestPreview)} جنيه")
-                HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                Text("جدول السداد — اسحب أفقيًا لرؤية باقي الأعمدة ورأسيًا للوصول لكل الأقساط", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                    LoanScheduleTableRow(
-                        listOf("القسط", "تاريخ الاستحقاق", "الرصيد الافتتاحي", "القسط الشهري", "أصل القسط", "الفائدة", "الرصيد المتبقي"),
-                        header = true
-                    )
-                    schedulePreview.forEachIndexed { index, row ->
-                        val dueDate = runCatching { LocalDate.parse(firstDate).plusMonths(index.toLong()) }.getOrNull()
-                        val openingBalance = if (index == 0) principalAmount else schedulePreview[index - 1].third
-                        LoanScheduleTableRow(
-                            listOf(
-                                (index + 1).toString(),
-                                dueDate?.let { targetProDisplayDate(it.toString()) } ?: "—",
-                                englishNumber(openingBalance),
-                                englishNumber(row.first + row.second),
-                                englishNumber(row.first),
-                                englishNumber(row.second),
-                                englishNumber(row.third)
-                            ),
-                            header = false
-                        )
-                    }
-                }
-            }
-        },
+        text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { LoanScheduleTable(calculation) } },
         confirmButton = { TextButton(onClick = { showScheduleTable = false }) { Text("إغلاق") } }
     )
-    if (confirm) {
-        val amount = calculatedPayment
-        val date = try { LocalDate.parse(firstDate) } catch (_: Exception) { LocalDate.now() }
-        val paidDate = try { LocalDate.parse(disbursementDate) } catch (_: Exception) { LocalDate.now() }
-        val count = durationMonths
+    if (confirm && calculation != null && start != null && first != null) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("تأكيد بيانات صرف القرض") },
-            text = { Column {
+            text = { Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
                 Text("العميل: ${record.customer}")
                 Text("مبلغ القرض: ${englishNumber(principalAmount)} جنيه")
-                Text("رقم الهاتف: ${phoneText.ifBlank { "لم يُسجل" }}")
-                Text("مدة القرض: $durationMonths شهر")
-                Text("مبلغ القسط الشهري الثابت: ${englishNumber(amount)} جنيه")
+                Text("مدة القرض: $durationMonths شهر • الدورية: $cycle")
+                Text("قيمة القسط: ${englishNumber(calculation.installmentAmount)} جنيه")
+                Text("عدد الأقساط: $count")
                 Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
-                Text("الدورية: شهري")
-                Text("تاريخ الصرف الفعلي: ${targetProDisplayDate(paidDate.toString())}")
-                Text("بداية أول قسط: ${targetProDisplayDate(date.toString())}")
-                Text("عدد الأقساط: $count${if (cycle == "دفعة واحدة") " (قسط واحد فقط)" else ""}")
-                Text("إجمالي أصل القرض: ${englishNumber(principalAmount)} جنيه")
-                if (true) {
-                    Text("إجمالي الفائدة المتوقعة: ${englishNumber(totalInterestPreview)} جنيه")
-                    Text("إجمالي المبلغ المستحق: ${englishNumber(principalAmount + totalInterestPreview)} جنيه")
-                    Text("تفاصيل جدول السداد (أصل + فائدة + الرصيد المتبقي):", fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-                    schedulePreview.forEachIndexed { index, row ->
-                        val dueDate = date.plusMonths(index.toLong())
-                        Text("قسط ${index + 1} • ${targetProDisplayDate(dueDate.toString())}")
-                        Text("أصل: ${englishNumber(row.first)} ج • فائدة: ${englishNumber(row.second)} ج • القسط: ${englishNumber(row.first + row.second)} ج")
-                        Text("الرصيد المتبقي: ${englishNumber(row.third)} ج", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    Text("إجمالي الأقساط: ${englishNumber(amount * count)} جنيه")
-                    (0 until count).forEach { n -> Text("القسط ${n + 1}: ${targetProDisplayDate(date.plusMonths(n.toLong()).toString())} — ${englishNumber(amount)} جنيه") }
-                }
-                if (date.isBefore(paidDate)) Text("تنبيه: تاريخ أول قسط يسبق تاريخ الصرف المختار؛ راجع التاريخين قبل التأكيد.", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-                Text("راجع مبلغ القرض والمدة والفائدة والتواريخ، ولن يتم اعتماد الصرف إلا بعد التأكيد النهائي.", modifier = Modifier.padding(top = 8.dp))
-                Text("هل تؤكد الصرف وإنشاء جدول المتابعة؟", modifier = Modifier.padding(top = 8.dp))
+                Text("إجمالي الفوائد: ${englishNumber(calculation.totalInterest)} جنيه")
+                Text("إجمالي المبلغ المسدد: ${englishNumber(calculation.totalPaid)} جنيه")
+                Text("تاريخ الصرف: ${targetProDisplayDate(start.toString())}")
+                Text("أول قسط: ${targetProDisplayDate(first.toString())}")
+                Text("راجع البيانات قبل التأكيد النهائي.")
             } },
-            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(amount, "شهري", date, count, phoneText.trim(), durationMonths, paidDate, principalAmount, annualRate) }) { Text("تأكيد الصرف والحفظ") } },
+            confirmButton = { TextButton(onClick = { confirm = false; onConfirm(calculation.installmentAmount, cycle, first, count, phoneText.trim(), durationMonths, start, principalAmount, annualRate) }) { Text("تأكيد الصرف والحفظ") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("رجوع للتعديل") } }
         )
     }
