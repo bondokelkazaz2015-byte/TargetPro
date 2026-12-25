@@ -344,7 +344,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  }
 
  if(showScheduleTable&&loanCalculation!=null)AlertDialog(onDismissRequest={showScheduleTable=false},title={Text("جدول السداد التقديري")},text={Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState())){LoanScheduleTable(loanCalculation)}},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
- }},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
+
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
 private fun readStaff(c:Context)=c.getSharedPreferences("target_pro_team",0).getString("staff","").orEmpty().lineSequence().mapNotNull{l->val p=l.split("~");if(p.size==6)Staff(p[0],p[1],p[2],p[3],p[4],p[5])else null}.toList()
