@@ -33,6 +33,25 @@ fun rescheduleOpenTaskReminders(context: Context) {
 private fun saveTasks(c:Context,tasks:List<WorkTask>) {
  c.getSharedPreferences("target_pro_tasks",0).edit().putString("items",tasks.joinToString("\n"){listOf(it.id,it.title.replace("~"," ").replace("\r"," ").replace("\n"," "),it.due.replace("~"," ").replace("\r"," ").replace("\n"," "),it.note.replace("~"," ").replace("\r"," ").replace("\n"," "),if(it.done)"1" else "0").joinToString("~")}).apply()
 }
+fun deleteCustomerRelatedTasks(context: Context, customerName: String, customerPhone: String): Int {
+    val prefs = context.getSharedPreferences("target_pro_tasks", Context.MODE_PRIVATE)
+    val current = readTasks(context)
+    val name = customerName.trim()
+    val phone = normalizeDigits(customerPhone).filter { it.isDigit() }
+    val kept = current.filterNot { task ->
+        (name.isNotBlank() && (task.title.contains(name, true) || task.note.contains(name, true))) ||
+            (phone.length >= 7 && (normalizeDigits(task.title).filter { it.isDigit() }.contains(phone) ||
+                normalizeDigits(task.note).filter { it.isDigit() }.contains(phone)))
+    }
+    val removed = current.size - kept.size
+    if (removed > 0) {
+        val raw = kept.joinToString("\n") { listOf(it.id,it.title.replace("~"," ").replace("\r"," ").replace("\n"," "),it.due.replace("~"," ").replace("\r"," ").replace("\n"," "),it.note.replace("~"," ").replace("\r"," ").replace("\n"," "),if(it.done)"1" else "0").joinToString("~") }
+        val saved = prefs.edit().putString("items", raw).commit()
+        if (!saved || prefs.getString("items", null) != raw) return -1
+        current.filterNot { it in kept }.forEach { cancelTaskReminder(context, it.id) }
+    }
+    return removed
+}
 fun searchTaskRecords(context: Context, query: String): List<List<String>> {
  val q=query.trim()
  if(q.isBlank()) return emptyList()
