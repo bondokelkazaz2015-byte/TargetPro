@@ -388,12 +388,12 @@ fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier =
 fun createDisbursedAmortizingInstallmentSchedule(
     context: Context, customer: String, phone: String, loanType: String,
     principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int,
-    scheduleId: String = UUID.randomUUID().toString(), cycle: String = "شهري"
+    scheduleId: String = UUID.randomUUID().toString(), cycle: String = "شهري", startDate: LocalDate = firstDate
 ): Boolean {
     val periodMonths = cycleMonths(cycle).toInt()
     val durationMonths = months * periodMonths
     val calculation = calculateLoanSchedule(
-        principal, annualRatePercent, durationMonths, cycle, firstDate, firstDate
+        principal, annualRatePercent, durationMonths, cycle, startDate, firstDate
     ) ?: return false
     val generated = calculation.rows.map { row ->
         InstallmentEntry(
