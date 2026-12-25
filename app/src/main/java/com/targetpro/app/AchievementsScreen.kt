@@ -337,7 +337,8 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                 val counts = deleteCustomerDataEverywhere(context, record.id, record.customer, record.phone)
                 if (counts == null) Toast.makeText(context, "تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة.", Toast.LENGTH_LONG).show()
                 else {
-                    records.removeAll { it.phone == record.phone || (record.phone.isBlank() && it.customer.equals(record.customer, true)) }
+                    records.clear()
+                    records.addAll(loadAchievementRecords(context))
                     recordAudit(context, "عميل", record.id, "حذف شامل", "الاسم / الهاتف", record.customer + " / " + record.phone, "حذف من جميع الأقسام")
                     Toast.makeText(context, "تم حذف بيانات العميل من جميع الأقسام.", Toast.LENGTH_LONG).show()
                     pendingCustomerDelete = null
