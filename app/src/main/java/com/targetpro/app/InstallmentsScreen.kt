@@ -217,6 +217,119 @@ fun createDisbursedInstallmentSchedule(context: Context, customer: String, phone
     saveInstallments(context, entries)
 }
 
+
+data class LoanScheduleLine(
+    val number: Int,
+    val dueDate: LocalDate,
+    val installment: Double,
+    val principal: Double,
+    val interest: Double,
+    val openingBalance: Double,
+    val remainingBalance: Double
+)
+
+data class LoanScheduleCalculation(
+    val principal: Double,
+    val annualRatePercent: Double,
+    val durationMonths: Int,
+    val cycle: String,
+    val periodMonths: Int,
+    val startDate: LocalDate,
+    val firstInstallmentDate: LocalDate,
+    val installmentAmount: Double,
+    val totalInterest: Double,
+    val totalPaid: Double,
+    val rows: List<LoanScheduleLine>
+)
+
+fun calculateLoanSchedule(
+    principal: Double,
+    annualRatePercent: Double,
+    durationMonths: Int,
+    cycle: String,
+    startDate: LocalDate,
+    firstInstallmentDate: LocalDate
+): LoanScheduleCalculation? {
+    val periodMonths = when (cycle) {
+        "شهري" -> 1
+        "ربع سنوي" -> 3
+        "نصف سنوي" -> 6
+        "سنوي" -> 12
+        else -> return null
+    }
+    if (principal <= 0.0 || annualRatePercent !in 0.0..100.0 ||
+        durationMonths !in 1..600 || durationMonths % periodMonths != 0 ||
+        firstInstallmentDate.isBefore(startDate)) return null
+    val periods = durationMonths / periodMonths
+    if (periods !in 1..600) return null
+    val rate = (annualRatePercent / 100.0) * (periodMonths / 12.0)
+    val payment = if (rate == 0.0) principal / periods else {
+        val factor = Math.pow(1.0 + rate, -periods.toDouble())
+        principal * rate / (1.0 - factor)
+    }
+    if (!payment.isFinite() || payment <= 0.0) return null
+    var balance = principal
+    val rows = (0 until periods).map { index ->
+        val opening = balance
+        val interest = opening * rate
+        val principalPart = if (index == periods - 1) opening else (payment - interest).coerceIn(0.0, opening)
+        val actualPayment = principalPart + interest
+        balance = (opening - principalPart).coerceAtLeast(0.0)
+        LoanScheduleLine(
+            number = index + 1,
+            dueDate = firstInstallmentDate.plusMonths(periodMonths.toLong() * index),
+            installment = actualPayment,
+            principal = principalPart,
+            interest = interest,
+            openingBalance = opening,
+            remainingBalance = balance
+        )
+    }
+    val totalInterest = rows.sumOf { it.interest }
+    return LoanScheduleCalculation(
+        principal, annualRatePercent, durationMonths, cycle, periodMonths,
+        startDate, firstInstallmentDate, payment, totalInterest,
+        principal + totalInterest, rows
+    )
+}
+
+@Composable
+fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Text("جدول السداد التفصيلي", fontWeight = FontWeight.Bold)
+        Text("القسط الثابت المتوقع: ${money(calculation.installmentAmount)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+            val widths = listOf(64.dp, 112.dp, 104.dp, 104.dp, 104.dp, 112.dp)
+            listOf("رقم", "تاريخ الاستحقاق", "القسط", "أصل القرض", "الفائدة", "الرصيد").forEachIndexed { index, title ->
+                Text(title, Modifier.width(widths[index]).padding(4.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        HorizontalDivider()
+        Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
+            calculation.rows.forEach { row ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp)) {
+                    val values = listOf(
+                        row.number.toString(),
+                        targetProDisplayDate(row.dueDate.toString()),
+                        money(row.installment),
+                        money(row.principal),
+                        money(row.interest),
+                        money(row.remainingBalance)
+                    )
+                    val widths = listOf(64.dp, 112.dp, 104.dp, 104.dp, 104.dp, 112.dp)
+                    values.forEachIndexed { index, value ->
+                        Text(value, Modifier.width(widths[index]).padding(4.dp), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+        Text("إجمالي أصل القرض: ${money(calculation.principal)} جنيه")
+        Text("إجمالي الفوائد: ${money(calculation.totalInterest)} جنيه")
+        Text("إجمالي المبلغ المسدد: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+    }
+}
+
 fun createDisbursedAmortizingInstallmentSchedule(
     context: Context, customer: String, phone: String, loanType: String,
     principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int,
