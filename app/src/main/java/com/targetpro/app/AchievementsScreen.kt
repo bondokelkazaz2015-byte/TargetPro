@@ -93,8 +93,8 @@ fun deleteCustomerAchievementRecords(context: Context, customerName: String, cus
     val current = loadAchievementRecords(context)
     val kept = current.filterNot { record ->
         val recordPhone = normalizeDigits(record.phone).filter { it.isDigit() }.takeLast(10)
-        (phoneKey.isNotBlank() && recordPhone == phoneKey) ||
-            (recordPhone.isBlank() && record.customer.trim().equals(customerName.trim(), true))
+        (phoneKey.isNotBlank() && (recordPhone == phoneKey || (recordPhone.isBlank() && record.customer.trim().equals(customerName.trim(), true)))) ||
+            (phoneKey.isBlank() && record.customer.trim().equals(customerName.trim(), true))
     }
     val removed = current.size - kept.size
     if (removed > 0 && !saveAchievementRecords(context, kept)) return -1
