@@ -185,7 +185,13 @@ fun deleteCustomerInstallmentRecords(context: Context, customerName: String, cus
             (phoneKey.isBlank() && item.customer.trim().equals(customerName.trim(), true))
     }
     val removed = current.size - kept.size
-    if (removed > 0 && !saveInstallments(context, kept)) return -1
+    if (removed > 0) {
+        current.forEachIndexed { index, item -> cancelInstallmentReminder(context, installmentReminderId(index, item)) }
+        if (!saveInstallments(context, kept)) {
+            rescheduleOpenInstallmentReminders(context)
+            return -1
+        }
+    }
     return removed
 }
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>): Boolean {
