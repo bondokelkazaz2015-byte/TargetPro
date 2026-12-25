@@ -79,6 +79,24 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  writeLeads(c,leads)
  recordCustomerInteraction(c,name,phone,"تحديث حالة العميل",product+" • "+status)
 }
+fun deleteCustomerDataEverywhere(context: Context, customerId: String, customerName: String, customerPhone: String): List<Int>? {
+ val crm=context.getSharedPreferences("target_pro_crm",Context.MODE_PRIVATE)
+ val installments=context.getSharedPreferences("target_pro_installments",Context.MODE_PRIVATE)
+ val achievements=context.getSharedPreferences("target_pro_achievements",Context.MODE_PRIVATE)
+ val tasks=context.getSharedPreferences("target_pro_tasks",Context.MODE_PRIVATE)
+ val snapshots=listOf(crm to listOf("leads","interactions"),installments to listOf("entries"),achievements to listOf("records"),tasks to listOf("items")).map { (prefs,keys) -> prefs to keys.associateWith { key -> prefs.getString(key,null) } }
+ val crmCount=deleteCustomerCrmRecords(context,customerId,customerName,customerPhone)
+ val achievementCount=deleteCustomerAchievementRecords(context,customerName,customerPhone)
+ val installmentCount=deleteCustomerInstallmentRecords(context,customerName,customerPhone)
+ val taskCount=deleteCustomerRelatedTasks(context,customerName,customerPhone)
+ if(listOf(crmCount,achievementCount,installmentCount,taskCount).any { it < 0 }) {
+  snapshots.forEach { (prefs,values) -> val editor=prefs.edit(); values.forEach { (key,value) -> if(value==null) editor.remove(key) else editor.putString(key,value) }; editor.commit() }
+  rescheduleOpenInstallmentReminders(context)
+  rescheduleOpenTaskReminders(context)
+  return null
+ }
+ return listOf(crmCount,achievementCount,installmentCount,taskCount)
+}
 fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  val q=query.trim()
  if(q.isBlank()) return emptyList()
@@ -171,7 +189,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
    }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
   }
  }
- pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل")},text={Text("هل تؤكد حذف ${lead.name}؟")},confirmButton={TextButton(onClick={recordAudit(c,"عميل",lead.id,"حذف","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"");data.removeAll{it.id==lead.id};writeLeads(c,data);pendingDeleteLead=null}){Text("تأكيد الحذف")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
+ pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل نهائيًا")},text={Text("سيتم حذف ${lead.name} من سجل العملاء والإنجازات وطلبات التمويل وجداول الأقساط وسجلات السداد وسجل التعاملات، وكذلك المهام التي تحمل اسم العميل أو رقم هاتفه. سيظل سجل التغييرات محتفظًا بأثر الحذف. هل تؤكد؟")},confirmButton={TextButton(onClick={  val counts=deleteCustomerDataEverywhere(c,lead.id,lead.name,lead.phone)  if(counts==null){ Toast.makeText(c,"تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة. حاول مرة أخرى.",Toast.LENGTH_LONG).show() }  else {   recordAudit(c,"عميل",lead.id,"حذف شامل","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"حذف من جميع الأقسام")   data.removeAll{it.id==lead.id}   Toast.makeText(c,"تم حذف العميل وبياناته المرتبطة: ${counts[1]} إنجاز، ${counts[2]} قسط، ${counts[3]} مهمة.",Toast.LENGTH_LONG).show()   pendingDeleteLead=null  }}){Text("تأكيد الحذف الشامل")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by rememberSaveable(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by rememberSaveable(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by rememberSaveable(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by rememberSaveable(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
