@@ -322,7 +322,7 @@ fun LoanCalculatorScreen(modifier: Modifier = Modifier) {
         Box {
             OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
             DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
-                listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false; error = "" }) }
+                listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; val months = when (option) { "ربع سنوي" -> 3L; "نصف سنوي" -> 6L; "سنوي" -> 12L; else -> 1L }; val base = runCatching { LocalDate.parse(startDate, installmentDateFormat) }.getOrDefault(LocalDate.now()); firstDate = base.plusMonths(months).format(installmentDateFormat); cycleMenu = false; error = "" }) }
             }
         }
         TargetProDatePickerField(startDate, { startDate = it; error = "" }, "تاريخ بداية القرض")
