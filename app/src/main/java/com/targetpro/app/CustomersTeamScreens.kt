@@ -89,7 +89,7 @@ fun deleteCustomerCrmRecords(context: Context, customerId: String, customerName:
  val keptInteractions=oldInteractions.lineSequence().filter { line ->
   if(line.isBlank()) false else {
    val p=line.split("~"); val rowName=p.getOrNull(0).orEmpty(); val rowPhone=normalizeDigits(p.getOrNull(1).orEmpty()).filter{it.isDigit()}.takeLast(10); val rowId=p.getOrNull(5).orEmpty()
-   !(rowId==customerId || (phoneKey.isNotBlank() && rowPhone==phoneKey) || (rowPhone.isBlank() && rowName.trim().equals(customerName.trim(),true)))
+   !(rowId==customerId || (phoneKey.isNotBlank() && (rowPhone==phoneKey || (rowPhone.isBlank() && rowName.trim().equals(customerName.trim(),true)))) || (phoneKey.isBlank() && rowName.trim().equals(customerName.trim(),true)))
   }
  }.joinToString("\n")
  val safeLeads=keptLeads.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}
