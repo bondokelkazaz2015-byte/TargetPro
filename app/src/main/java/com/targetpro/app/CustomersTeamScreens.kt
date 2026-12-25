@@ -207,7 +207,27 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
    }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
   }
  }
- pendingDeleteLead?.let { lead -> AlertDialog(onDismissRequest={pendingDeleteLead=null},title={Text("تأكيد حذف العميل نهائيًا")},text={Text("سيتم حذف ${lead.name} من سجل العملاء والإنجازات وطلبات التمويل وجداول الأقساط وسجلات السداد وسجل التعاملات، وكذلك المهام التي تحمل اسم العميل أو رقم هاتفه. سيظل سجل التغييرات محتفظًا بأثر الحذف. هل تؤكد؟")},confirmButton={TextButton(onClick={  val counts=deleteCustomerDataEverywhere(c,lead.id,lead.name,lead.phone)  if(counts==null){ Toast.makeText(c,"تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة. حاول مرة أخرى.",Toast.LENGTH_LONG).show() }  else {   recordAudit(c,"عميل",lead.id,"حذف شامل","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"حذف من جميع الأقسام")   data.removeAll{it.id==lead.id}   Toast.makeText(c,"تم حذف العميل وبياناته المرتبطة: ${counts[1]} إنجاز، ${counts[2]} قسط، ${counts[3]} مهمة.",Toast.LENGTH_LONG).show()   pendingDeleteLead=null  }}){Text("تأكيد الحذف الشامل")}},dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}) }
+ pendingDeleteLead?.let { lead ->
+  AlertDialog(
+   onDismissRequest={pendingDeleteLead=null},
+   title={Text("تأكيد حذف العميل نهائيًا")},
+   text={Text("سيتم حذف ${lead.name} من سجل العملاء والإنجازات وطلبات التمويل وجداول الأقساط وسجلات السداد وسجل التعاملات، وكذلك المهام التي تحمل اسم العميل أو رقم هاتفه. سيظل سجل التغييرات محتفظًا بأثر الحذف. هل تؤكد؟")},
+   confirmButton={
+    TextButton(onClick={
+     val counts=deleteCustomerDataEverywhere(c,lead.id,lead.name,lead.phone)
+     if(counts==null){
+      Toast.makeText(c,"تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة. حاول مرة أخرى.",Toast.LENGTH_LONG).show()
+     }else{
+      recordAudit(c,"عميل",lead.id,"حذف شامل","الاسم / الهاتف / المنتج",lead.name+" / "+lead.phone+" / "+lead.product,"حذف من جميع الأقسام")
+      data.removeAll { it.id==lead.id || (lead.phone.isNotBlank() && normalizeDigits(it.phone).filter{ch->ch.isDigit()}.takeLast(10)==normalizeDigits(lead.phone).filter{ch->ch.isDigit()}.takeLast(10)) || (lead.phone.isBlank() && it.name.equals(lead.name,true)) }
+      Toast.makeText(c,"تم حذف العميل وبياناته المرتبطة: ${counts[1]} إنجاز، ${counts[2]} قسط، ${counts[3]} مهمة.",Toast.LENGTH_LONG).show()
+      pendingDeleteLead=null
+     }
+    }){Text("تأكيد الحذف الشامل")}
+   },
+   dismissButton={TextButton(onClick={pendingDeleteLead=null}){Text("إلغاء")}}
+  )
+ }
 }
 @Composable private fun LeadDialog(initial:Lead?,close:()->Unit,save:(String,String,String,String)->Unit){
  var n by rememberSaveable(initial?.id){mutableStateOf(initial?.name.orEmpty())};var p by rememberSaveable(initial?.id){mutableStateOf(initial?.phone.orEmpty())};var pr by rememberSaveable(initial?.id){mutableStateOf(initial?.product ?: "القروض الزراعية")};var no by rememberSaveable(initial?.id){mutableStateOf(initial?.note.orEmpty())};var menu by remember{mutableStateOf(false)};var err by remember{mutableStateOf("")}
