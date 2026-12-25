@@ -109,7 +109,7 @@ private fun TargetProApp() {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = {
                         showGlobalSearch = true
-                        showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false
+                        showLoanCalculator = false; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false
                     }) { Icon(Icons.Default.Search, contentDescription = "البحث الشامل", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = {
                     dark = !dark
@@ -121,7 +121,7 @@ private fun TargetProApp() {
             NavigationBar { listOf("الرئيسية", "الإنجازات", "العملاء", "الأقساط", "المزيد").forEachIndexed { i, label ->
                 NavigationBarItem(
                     selected = tab == i,
-                    onClick = { tab = i; globalSearchQuery = ""; showGlobalSearch = false; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false }, 
+                    onClick = { tab = i; globalSearchQuery = ""; showGlobalSearch = false; showLoanCalculator = false; showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false }, 
                     icon = {
                         Box(
                             Modifier.size(width = 42.dp, height = 30.dp)
