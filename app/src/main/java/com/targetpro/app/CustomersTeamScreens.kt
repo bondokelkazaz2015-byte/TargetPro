@@ -272,7 +272,8 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  var date by rememberSaveable(lead.id){mutableStateOf(java.time.LocalDate.now().toString())}
  var duration by rememberSaveable(lead.id){mutableStateOf("12")}
  var annualRateText by rememberSaveable(lead.id){mutableStateOf("0")}
- var showScheduleQuestion by remember{mutableStateOf(false)}
+ var cycle by rememberSaveable(lead.id){mutableStateOf("شهري")}
+ var cycleMenu by remember{mutableStateOf(false)}
  var showScheduleTable by remember{mutableStateOf(false)}
  var productMenu by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
@@ -293,11 +294,11 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
  val loanPrincipal=parseLocalizedDouble(amountText)?:0.0
  val loanMonths=parseLocalizedInt(duration)?:0
  val annualRateValue=parseLocalizedDouble(annualRateText)?:-1.0
- val monthlyRate=annualRateValue/1200.0
- val calculatedInstallment=if(isLoan&&loanPrincipal>0&&loanMonths>0&&annualRateValue in 0.0..100.0){if(monthlyRate==0.0)loanPrincipal/loanMonths else loanPrincipal*monthlyRate/(1.0-Math.pow(1.0+monthlyRate,-loanMonths.toDouble()))}else 0.0
- var previewBalance=loanPrincipal
- val previewSchedule=(0 until loanMonths.coerceIn(0,600)).map{index->val interest=previewBalance*monthlyRate;val principalPart=if(index==loanMonths-1)previewBalance else (calculatedInstallment-interest).coerceAtMost(previewBalance);previewBalance=(previewBalance-principalPart).coerceAtLeast(0.0);Triple(principalPart,interest,previewBalance)}
- val previewInterest=previewSchedule.sumOf{it.second}
+ val startDate=runCatching{java.time.LocalDate.parse(date)}.getOrNull()
+ val cycleMonths=when(cycle){"ربع سنوي"->3L;"نصف سنوي"->6L;"سنوي"->12L;else->1L}
+ val firstDue=startDate?.plusMonths(cycleMonths)
+ val loanCalculation=if(isLoan&&startDate!=null&&firstDue!=null)calculateLoanSchedule(loanPrincipal,annualRateValue,loanMonths,cycle,startDate,firstDue)else null
+ val calculatedInstallment=loanCalculation?.installmentAmount?:0.0
  AlertDialog(onDismissRequest=close,title={Text("استكمال بيانات الإنجاز — ${lead.name}")},text={Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()).imePadding()){
   Text("لن يتم تحويل المرحلة أو تسجيل الإنجاز قبل استكمال البيانات الإلزامية.")
   Box{OutlinedButton(onClick={productMenu=true},modifier=Modifier.fillMaxWidth()){Text("المنتج: $product")};DropdownMenu(productMenu,{productMenu=false}){products.forEach{p->DropdownMenuItem(text={Text(p)},onClick={product=p;productMenu=false;amountText="";})}}}
@@ -309,8 +310,8 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
   if(isLoan){
    OutlinedTextField(duration,{duration=normalizeDigits(it).filter{ch->ch.isDigit()};error=""},label={Text("مدة القرض بالشهور")},singleLine=true,modifier=Modifier.fillMaxWidth())
    OutlinedTextField(annualRateText,{annualRateText=normalizeDigits(it);error=""},label={Text("معدل الفائدة السنوي المتناقص (%)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-   Text("القسط الشهري الثابت المحسوب: ${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary,modifier=Modifier.fillMaxWidth().clickable{showScheduleQuestion=true}.padding(vertical=8.dp))
-   Text("اضغط على مبلغ القسط لعرض جدول الأقساط التقديري بالتواريخ وأصل القرض والفائدة والرصيد المتبقي.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Box{OutlinedButton(onClick={cycleMenu=true},modifier=Modifier.fillMaxWidth()){Text("دورية السداد: $cycle")};DropdownMenu(cycleMenu,{cycleMenu=false}){listOf("شهري","ربع سنوي","نصف سنوي","سنوي").forEach{option->DropdownMenuItem(text={Text(option)},onClick={cycle=option;cycleMenu=false;error=""})}}}
+   if(loanCalculation!=null){Text("القسط $cycle الثابت المحسوب: ${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.primary);Text("إجمالي الفوائد: ${englishNumber(loanCalculation.totalInterest)} جنيه • إجمالي السداد: ${englishNumber(loanCalculation.totalPaid)} جنيه");OutlinedButton(onClick={showScheduleTable=true},modifier=Modifier.fillMaxWidth()){Text("عرض جدول الأقساط")}}
   }
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
  }},confirmButton={TextButton(onClick={
@@ -323,7 +324,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
    runCatching{java.time.LocalDate.parse(date)}.isFailure->error="اختر تاريخ العملية من التقويم."
    isLoan&&(d==null||d !in 1..600)->error="أدخل مدة قرض صحيحة من شهر إلى 600 شهر."
    isLoan&&(annualRateValue !in 0.0..100.0)->error="أدخل معدل فائدة سنوي صحيحًا من 0 إلى 100%."
-   isLoan&&calculatedInstallment<=0.0->error="تعذر حساب القسط؛ راجع مبلغ القرض والفائدة والمدة."
+   isLoan&&loanCalculation==null->error="تعذر حساب القسط. تأكد من توافق مدة القرض مع دورية السداد ومن صحة تاريخ البداية."
    else->confirm=true
   }
  }){Text("مراجعة وتأكيد البيانات")}},dismissButton={TextButton(onClick=close){Text("إلغاء")}})
@@ -337,23 +338,12 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
    Text("المحقق: ${englishNumber(confirmedAmount)} ${if(isCount)"عدد" else "جنيه"}")
    Text("الهاتف: $phone")
    Text("تاريخ العملية: ${targetProDisplayDate(date)}")
-   if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRateValue)}%");Text("القسط الشهري الثابت: ${englishNumber(calculatedInstallment)} جنيه")}
+   if(isLoan){Text("مدة القرض: $confirmedDuration شهر");Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRateValue)}%");Text("الدورية: $cycle");Text("القسط الدوري الثابت: ${englishNumber(calculatedInstallment)} جنيه");Text("إجمالي الفوائد: ${englishNumber(loanCalculation?.totalInterest?:0.0)} جنيه")}
    Text("هل تؤكد تسجيل العملية في شاشة الإنجازات؟",modifier=Modifier.padding(top=8.dp))
-  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)"شهري" else "",if(isLoan)calculatedInstallment else 0.0,if(isLoan)annualRateValue else -1.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
+  }},confirmButton={TextButton(onClick={confirm=false;save(product,phone.trim(),confirmedAmount,date.trim(),if(isLoan)confirmedDuration else 0,if(isLoan)cycle else "",if(isLoan)calculatedInstallment else 0.0,if(isLoan)annualRateValue else -1.0,employee,branch)}){Text("تأكيد التسجيل")}},dismissButton={TextButton(onClick={confirm=false}){Text("رجوع للتعديل")}})
  }
 
- if(showScheduleQuestion)AlertDialog(onDismissRequest={showScheduleQuestion=false},title={Text("عرض جدول الأقساط؟")},text={Text("هل تريد عرض جدول السداد التقديري بالتواريخ مع أصل القرض والفائدة المتناقصة والرصيد المتبقي؟")},confirmButton={TextButton(onClick={showScheduleQuestion=false;showScheduleTable=true}){Text("عرض الجدول")}},dismissButton={TextButton(onClick={showScheduleQuestion=false}){Text("لاحقًا")}})
- if(showScheduleTable)AlertDialog(onDismissRequest={showScheduleTable=false},title={Text("جدول السداد التقديري")},text={Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState())){
-  val firstDue=runCatching{java.time.LocalDate.parse(date).plusMonths(1)}.getOrDefault(java.time.LocalDate.now().plusMonths(1))
-  Text("القرض: ${englishNumber(loanPrincipal)} جنيه • الفائدة: ${englishNumber(annualRateValue)}%")
-  Text("القسط الشهري: ${englishNumber(calculatedInstallment)} جنيه",fontWeight=FontWeight.Bold)
-  previewSchedule.forEachIndexed{index,row->
-   Text("القسط ${index+1} — ${targetProDisplayDate(firstDue.plusMonths(index.toLong()).toString())}",fontWeight=FontWeight.SemiBold)
-   Text("أصل: ${englishNumber(row.first)} ج • فائدة: ${englishNumber(row.second)} ج")
-   Text("القسط: ${englishNumber(row.first+row.second)} ج • الرصيد المتبقي: ${englishNumber(row.third)} ج")
-   HorizontalDivider()
-  }
-  Text("إجمالي الفائدة: ${englishNumber(previewInterest)} جنيه • إجمالي السداد: ${englishNumber(loanPrincipal+previewInterest)} جنيه",fontWeight=FontWeight.Bold)
+ if(showScheduleTable&&loanCalculation!=null)AlertDialog(onDismissRequest={showScheduleTable=false},title={Text("جدول السداد التقديري")},text={Column(Modifier.heightIn(max=560.dp).verticalScroll(rememberScrollState())){LoanScheduleTable(loanCalculation)}},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
  }},confirmButton={TextButton(onClick={showScheduleTable=false}){Text("إغلاق")}})
 }
 private data class Staff(val id:String,val name:String,val branch:String,val title:String,val target:String,val done:String)
