@@ -176,6 +176,18 @@ private fun loadInstallments(context: Context): List<InstallmentEntry> {
     }
 }
 
+fun deleteCustomerInstallmentRecords(context: Context, customerName: String, customerPhone: String): Int {
+    val phoneKey = phoneDigits(customerPhone).takeLast(10)
+    val current = loadInstallments(context)
+    val kept = current.filterNot { item ->
+        val itemPhone = phoneDigits(item.phone).takeLast(10)
+        (phoneKey.isNotBlank() && itemPhone == phoneKey) ||
+            (itemPhone.isBlank() && item.customer.trim().equals(customerName.trim(), true))
+    }
+    val removed = current.size - kept.size
+    if (removed > 0 && !saveInstallments(context, kept)) return -1
+    return removed
+}
 private fun saveInstallments(context: Context, entries: List<InstallmentEntry>): Boolean {
     val raw = entries.joinToString("\n") {
         "${it.customer.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.phone.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.dueDate.format(installmentDateFormat)}~${it.amount}~${it.number}~${it.total}~${it.paid}~${it.paymentLog.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.loanType.replace("~", " ").replace("\r", " ").replace("\n", " ")}~${it.principalAmount}~${it.interestAmount}~${it.openingBalance}~${it.scheduleId.replace("~", " ").replace("\r", " ").replace("\n", " ")}"
