@@ -12,6 +12,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import kotlinx.coroutines.launch
@@ -333,33 +336,26 @@ fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier =
 fun createDisbursedAmortizingInstallmentSchedule(
     context: Context, customer: String, phone: String, loanType: String,
     principal: Double, annualRatePercent: Double, firstDate: LocalDate, months: Int,
-    scheduleId: String = UUID.randomUUID().toString()
+    scheduleId: String = UUID.randomUUID().toString(), cycle: String = "شهري"
 ): Boolean {
-    if (principal <= 0.0 || months !in 1..600 || annualRatePercent !in 0.0..100.0) return false
-    val rate = annualRatePercent / 1200.0
-    val payment = if (rate == 0.0) principal / months else {
-        val factor = Math.pow(1.0 + rate, -months.toDouble())
-        principal * rate / (1.0 - factor)
-    }
-    var balance = principal
-    val generated = (0 until months).map { index ->
-        val interest = balance * rate
-        val principalPart = if (index == months - 1) balance else (payment - interest).coerceAtMost(balance)
-        val actualPayment = principalPart + interest
-        val entry = InstallmentEntry(
-            customer = customer, phone = phone,
-            dueDate = firstDate.plusMonths(index.toLong()),
-            amount = actualPayment, number = index + 1, total = months,
-            loanType = loanType, principalAmount = principalPart,
-            interestAmount = interest, openingBalance = balance, scheduleId = scheduleId
+    val periodMonths = cycleMonths(cycle).toInt()
+    val durationMonths = months * periodMonths
+    val calculation = calculateLoanSchedule(
+        principal, annualRatePercent, durationMonths, cycle, firstDate, firstDate
+    ) ?: return false
+    val generated = calculation.rows.map { row ->
+        InstallmentEntry(
+            customer = customer, phone = phone, dueDate = row.dueDate,
+            amount = row.installment, number = row.number, total = calculation.rows.size,
+            loanType = loanType, principalAmount = row.principal,
+            interestAmount = row.interest, openingBalance = row.openingBalance,
+            scheduleId = scheduleId
         )
-        balance = (balance - principalPart).coerceAtLeast(0.0)
-        entry
     }
     val entries = loadInstallments(context).toMutableList()
     val existingSchedule = entries.filter { it.scheduleId == scheduleId }
     if (existingSchedule.isNotEmpty()) {
-        if (existingSchedule.size == months) return true
+        if (existingSchedule.size == generated.size) return true
         if (existingSchedule.any { it.paid > 0.004 }) return false
         entries.removeAll { it.scheduleId == scheduleId }
     }
