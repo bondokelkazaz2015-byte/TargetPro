@@ -585,11 +585,11 @@ private fun DisbursementScheduleDialog(
     var annualRateText by remember(record.id) { mutableStateOf(record.annualInterestRate.coerceAtLeast(0.0).toString()) }
     var phoneText by remember(record.id) { mutableStateOf(record.phone) }
     var durationText by remember(record.id) { mutableStateOf((record.loanDurationMonths.takeIf { it > 0 } ?: 12).toString()) }
-    var cycle by remember(record.id) { mutableStateOf("شهري") }
+    var cycle by remember(record.id) { mutableStateOf(record.installmentCycle.takeIf { it in listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي") } ?: "شهري") }
     var cycleMenu by remember { mutableStateOf(false) }
     val suggestedStart = runCatching { LocalDate.parse(record.date) }.getOrDefault(LocalDate.now())
     var disbursementDate by remember(record.id) { mutableStateOf(suggestedStart.toString()) }
-    var firstDate by remember(record.id) { mutableStateOf(suggestedStart.plusMonths(1).toString()) }
+    var firstDate by remember(record.id) { mutableStateOf(suggestedStart.plusMonths(when (record.installmentCycle) { "ربع سنوي" -> 3L; "نصف سنوي" -> 6L; "سنوي" -> 12L; else -> 1L }).toString()) }
     val principalAmount = parseLocalizedDouble(principalText) ?: 0.0
     val annualRate = parseLocalizedDouble(annualRateText) ?: -1.0
     val durationMonths = parseLocalizedInt(durationText) ?: 0
@@ -614,7 +614,7 @@ private fun DisbursementScheduleDialog(
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
                     DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
-                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false; error = "" }) }
+                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; val months = when (option) { "ربع سنوي" -> 3L; "نصف سنوي" -> 6L; "سنوي" -> 12L; else -> 1L }; disbursementDate = start?.toString() ?: disbursementDate; firstDate = (start ?: suggestedStart).plusMonths(months).toString(); cycleMenu = false; error = "" }) }
                     }
                 }
                 TargetProDatePickerField(disbursementDate, { disbursementDate = it; error = "" }, "تاريخ الصرف الفعلي — يمكن اختيار تاريخ سابق")
