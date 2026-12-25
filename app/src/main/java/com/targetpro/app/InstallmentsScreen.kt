@@ -334,7 +334,7 @@ fun LoanCalculatorScreen(modifier: Modifier = Modifier) {
             Text("عدد الأقساط: ${calculation.rows.size}")
             Text("إجمالي أصل القرض: ${money(calculation.principal)} جنيه")
             Text("إجمالي الفوائد المضافة: ${money(calculation.totalInterest)} جنيه")
-            Text("إجمالي المبلغ المسدد: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+            Text("إجمالي السداد المتوقع: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
             Button(onClick = { showSchedule = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("عرض جدول الأقساط") }
         } else if (principalText.isNotBlank() || durationText.isNotBlank() || rateText.isNotBlank()) {
             Text("راجع البيانات: المدة يجب أن تكون متوافقة مع دورية السداد، وتاريخ أول قسط لا يسبق بداية القرض.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -374,7 +374,7 @@ fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier =
         }
         Text("إجمالي أصل القرض: ${money(calculation.principal)} جنيه")
         Text("إجمالي الفوائد: ${money(calculation.totalInterest)} جنيه")
-        Text("إجمالي المبلغ المسدد: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+        Text("إجمالي السداد المتوقع: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
     }
 }
 
@@ -1054,6 +1054,9 @@ private fun AddInstallmentScheduleDialog(
                     Text("العميل: $customer")
                     Text("أصل القرض: ${money(calculation.principal)} جنيه")
                     Text("الفائدة السنوية المتناقصة: ${calculation.annualRatePercent}%")
+                    Text("المدة: ${calculation.durationMonths} شهر")
+                    Text("تاريخ بداية القرض: ${targetProDisplayDate(calculation.startDate.toString())}")
+                    Text("تاريخ أول قسط: ${targetProDisplayDate(calculation.firstInstallmentDate.toString())}")
                     Text("الدورية: $cycle • عدد الأقساط: ${calculation.rows.size}")
                     Text("قيمة القسط: ${money(calculation.installmentAmount)} جنيه")
                     Text("إجمالي الفوائد: ${money(calculation.totalInterest)} جنيه")
