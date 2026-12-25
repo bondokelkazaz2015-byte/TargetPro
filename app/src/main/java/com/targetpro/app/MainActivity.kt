@@ -61,6 +61,7 @@ private fun TargetProApp() {
     var tab by remember { mutableIntStateOf(0) }
     var dark by remember { mutableStateOf(appSettings.getBoolean("dark_mode", false)) }
     var showPlanner by remember { mutableStateOf(false) }
+    var showLoanCalculator by remember { mutableStateOf(false) }
     var showProducts by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
     var showTasks by remember { mutableStateOf(false) }
@@ -73,6 +74,7 @@ private fun TargetProApp() {
     BackHandler {
         when {
             showExitConfirmation -> showExitConfirmation = false
+            showLoanCalculator -> showLoanCalculator = false
             showGlobalSearch -> showGlobalSearch = false
             showBackup -> showBackup = false
             showExcusedCustomers -> showExcusedCustomers = false
@@ -139,7 +141,11 @@ private fun TargetProApp() {
             } }
         }) { padding ->
             when {
-                showGlobalSearch -> GlobalSearchScreen(globalSearchQuery) { destination, selectedQuery ->
+                showLoanCalculator -> Column(Modifier.padding(padding)) {
+                TextButton(onClick = { showLoanCalculator = false }) { Text("رجوع إلى المزيد") }
+                LoanCalculatorScreen(Modifier.weight(1f))
+            }
+            showGlobalSearch -> GlobalSearchScreen(globalSearchQuery) { destination, selectedQuery ->
                     globalSearchQuery = selectedQuery
                     showGlobalSearch = false
                     showProducts = false; showPlanner = false; showReports = false; showTasks = false; showAudit = false; showBackup = false; showExcusedCustomers = false
@@ -210,6 +216,12 @@ private fun TargetProApp() {
                         Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         Spacer(Modifier.width(10.dp))
                         Text("المهام والمتابعة")
+                    }
+                    Text("أدوات التمويل", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+                    Button(onClick = { showLoanCalculator = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
+                        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Default.Calculate, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
+                        Spacer(Modifier.width(10.dp))
+                        Text("حاسبة القروض الشخصية")
                     }
                     Text("إدارة العملاء", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
                     Button(onClick = { showExcusedCustomers = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = RoundedCornerShape(14.dp)) {
