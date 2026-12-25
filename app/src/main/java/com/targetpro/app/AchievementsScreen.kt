@@ -375,13 +375,13 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
             val index = records.indexOfFirst { it.id == recordId }
             if (index >= 0) {
                 val previous = records[index]
-                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = "شهري", firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths, loanScheduleId = record.id, phone = phone)
+                val updated = previous.copy(status = "تم الصرف", amount = principalAmount, annualInterestRate = annualRate, date = disbursementDate.toString(), installmentAmount = installmentAmount, installmentCycle = cycle, firstInstallmentDate = firstDate.toString(), installmentCount = count, loanDurationMonths = durationMonths, loanScheduleId = record.id, phone = phone)
                 records[index] = updated
                 if (!saveAchievementRecords(context, records)) {
                     records[index] = previous
                     Toast.makeText(context, "تعذر حفظ بيانات الصرف؛ لم يتم اعتماد العملية.", Toast.LENGTH_LONG).show()
                 } else {
-                    val scheduleSaved = createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, durationMonths, record.id)
+                    val scheduleSaved = createDisbursedAmortizingInstallmentSchedule(context, record.customer, phone, record.product, principalAmount, annualRate, firstDate, count, record.id, cycle, disbursementDate)
                     if (!scheduleSaved) {
                         records[index] = previous
                         saveAchievementRecords(context, records)
