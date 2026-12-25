@@ -614,7 +614,7 @@ private fun DisbursementScheduleDialog(
                 Box {
                     OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
                     DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
-                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; val months = when (option) { "ربع سنوي" -> 3L; "نصف سنوي" -> 6L; "سنوي" -> 12L; else -> 1L }; disbursementDate = start?.toString() ?: disbursementDate; firstDate = (start ?: suggestedStart).plusMonths(months).toString(); cycleMenu = false; error = "" }) }
+                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; val months = when (option) { "ربع سنوي" -> 3L; "نصف سنوي" -> 6L; "سنوي" -> 12L; else -> 1L }; val currentStart = runCatching { LocalDate.parse(disbursementDate) }.getOrDefault(suggestedStart); firstDate = currentStart.plusMonths(months).toString(); cycleMenu = false; error = "" }) }
                     }
                 }
                 TargetProDatePickerField(disbursementDate, { disbursementDate = it; error = "" }, "تاريخ الصرف الفعلي — يمكن اختيار تاريخ سابق")
