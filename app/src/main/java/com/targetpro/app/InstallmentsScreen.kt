@@ -181,8 +181,8 @@ fun deleteCustomerInstallmentRecords(context: Context, customerName: String, cus
     val current = loadInstallments(context)
     val kept = current.filterNot { item ->
         val itemPhone = phoneDigits(item.phone).takeLast(10)
-        (phoneKey.isNotBlank() && itemPhone == phoneKey) ||
-            (itemPhone.isBlank() && item.customer.trim().equals(customerName.trim(), true))
+        (phoneKey.isNotBlank() && (itemPhone == phoneKey || (itemPhone.isBlank() && item.customer.trim().equals(customerName.trim(), true)))) ||
+            (phoneKey.isBlank() && item.customer.trim().equals(customerName.trim(), true))
     }
     val removed = current.size - kept.size
     if (removed > 0 && !saveInstallments(context, kept)) return -1
