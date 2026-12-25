@@ -314,6 +314,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
     var fullPaymentIndex by remember { mutableIntStateOf(-1) }
     val bulkSelectedIndices = remember { mutableStateListOf<Int>() }
     var showBulkPayment by remember { mutableStateOf(false) }
+    var pendingCustomerDelete by remember { mutableStateOf<Pair<String, String>?>(null) }
     var bulkPaymentDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
     var editPhoneIndex by remember { mutableIntStateOf(-1) }
     var statusFilter by remember { mutableStateOf("الكل") }
@@ -476,6 +477,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                     Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج • المستحق الآن: ${money(dueNow.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     Text("آخر سداد فعلي: " + (lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"), style = MaterialTheme.typography.bodySmall)
                                     Text("مدة التأخير: ${overdue.maxOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() } ?: 0} يوم", style = MaterialTheme.typography.bodySmall)
+                                    TextButton(onClick = { pendingCustomerDelete = customer to group.first().value.phone }) { Text("حذف بيانات العميل بالكامل") }
                                     val openScheduleIndices = allCustomerIndexed.filter { !it.value.isPaid && !it.value.dueDate.isAfter(today) }.map { it.index }
                                     val selectedScheduleIndices = openScheduleIndices.filter { it in bulkSelectedIndices }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -565,6 +567,26 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
         }
     }
 
+    pendingCustomerDelete?.let { (customerName, customerPhone) ->
+        AlertDialog(
+            onDismissRequest = { pendingCustomerDelete = null },
+            title = { Text("حذف بيانات العميل بالكامل؟") },
+            text = { Text("سيتم حذف $customerName من العملاء والإنجازات وطلبات التمويل والأقساط وسجلات السداد والمهام المرتبطة. سيظل سجل التغييرات محتفظًا بأثر الحذف.") },
+            confirmButton = { TextButton(onClick = {
+                val counts = deleteCustomerDataEverywhere(context, "", customerName, customerPhone)
+                if (counts == null) Toast.makeText(context, "تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة.", Toast.LENGTH_LONG).show()
+                else {
+                    val phoneKey = phoneDigits(customerPhone).takeLast(10)
+                    entries.removeAll { item -> (phoneKey.isNotBlank() && phoneDigits(item.phone).takeLast(10) == phoneKey) || (phoneKey.isBlank() && item.customer.equals(customerName, true)) }
+                    bulkSelectedIndices.clear()
+                    recordAudit(context, "عميل", phoneKey.ifBlank { customerName }, "حذف شامل", "الاسم / الهاتف", customerName + " / " + customerPhone, "حذف من جميع الأقسام")
+                    Toast.makeText(context, "تم حذف بيانات العميل من جميع الأقسام.", Toast.LENGTH_LONG).show()
+                    pendingCustomerDelete = null
+                }
+            }) { Text("تأكيد الحذف") } },
+            dismissButton = { TextButton(onClick = { pendingCustomerDelete = null }) { Text("إلغاء") } }
+        )
+    }
     if (editPhoneIndex >= 0 && editPhoneIndex < entries.size) {
         val item = entries[editPhoneIndex]
         EditInstallmentPhoneDialog(item = item, onDismiss = { editPhoneIndex = -1 }, onSave = { phone ->
