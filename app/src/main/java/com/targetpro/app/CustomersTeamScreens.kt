@@ -85,7 +85,7 @@ fun deleteCustomerCrmRecords(context: Context, customerId: String, customerName:
  val oldLeads=prefs.getString("leads","").orEmpty()
  val oldInteractions=prefs.getString("interactions","").orEmpty()
  val leads=readLeads(context)
- val keptLeads=leads.filterNot { lead -> lead.id==customerId || (phoneKey.isNotBlank() && normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)==phoneKey) || (normalizeDigits(lead.phone).filter{it.isDigit()}.isBlank() && lead.name.trim().equals(customerName.trim(),true)) }
+ val keptLeads=leads.filterNot { lead -> lead.id==customerId || (phoneKey.isNotBlank() && (normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)==phoneKey || (normalizeDigits(lead.phone).filter{it.isDigit()}.isBlank() && lead.name.trim().equals(customerName.trim(),true)))) || (phoneKey.isBlank() && lead.name.trim().equals(customerName.trim(),true)) }
  val keptInteractions=oldInteractions.lineSequence().filter { line ->
   if(line.isBlank()) false else {
    val p=line.split("~"); val rowName=p.getOrNull(0).orEmpty(); val rowPhone=normalizeDigits(p.getOrNull(1).orEmpty()).filter{it.isDigit()}.takeLast(10); val rowId=p.getOrNull(5).orEmpty()
