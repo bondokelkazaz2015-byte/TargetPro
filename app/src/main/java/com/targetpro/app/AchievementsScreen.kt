@@ -389,7 +389,7 @@ fun AchievementsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                     } else {
                         recordAudit(context,"إنجاز / طلب",record.id,"صرف قرض","مبلغ القرض / الفائدة / المدة / القسط / عدد الأقساط",previous.amount.toString()+" / "+previous.annualInterestRate.toString(), "تم الصرف / "+englishNumber(principalAmount)+" / "+englishNumber(annualRate)+"% / "+durationMonths+" شهر / "+englishNumber(installmentAmount)+" / "+count, record.employee, record.branch)
                         syncCustomerFromAchievement(context, record.customer, phone, record.product, "تم الصرف")
-                        recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • مبلغ القرض: ${englishNumber(principalAmount)} جنيه • الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}% • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • القسط الشهري: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
+                        recordCustomerInteraction(context,record.customer,phone,"صرف القرض وإنشاء جدول الأقساط","${record.product} • مبلغ القرض: ${englishNumber(principalAmount)} جنيه • الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}% • تاريخ الصرف: ${disbursementDate} • مدة القرض: ${durationMonths} شهر • القسط الدوري: ${englishNumber(installmentAmount)} جنيه • عدد الأقساط: ${count} • أول استحقاق: ${firstDate}")
                         Toast.makeText(context, "تم تأكيد الصرف وإنشاء جدول الأقساط بنجاح", Toast.LENGTH_LONG).show()
                         showDisbursementForm = false
                         selectedRecord = null
@@ -623,7 +623,7 @@ private fun DisbursementScheduleDialog(
                     Text("قيمة القسط $cycle: ${englishNumber(calculation.installmentAmount)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     Text("عدد الأقساط: ${calculation.rows.size}")
                     Text("إجمالي الفوائد: ${englishNumber(calculation.totalInterest)} جنيه")
-                    Text("إجمالي المبلغ المسدد: ${englishNumber(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+                    Text("إجمالي السداد المتوقع: ${englishNumber(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
                     OutlinedButton(onClick = { showScheduleTable = true }, modifier = Modifier.fillMaxWidth()) { Text("عرض جدول الأقساط") }
                 }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
@@ -663,7 +663,7 @@ private fun DisbursementScheduleDialog(
                 Text("عدد الأقساط: $count")
                 Text("الفائدة السنوية المتناقصة: ${englishNumber(annualRate)}%")
                 Text("إجمالي الفوائد: ${englishNumber(calculation.totalInterest)} جنيه")
-                Text("إجمالي المبلغ المسدد: ${englishNumber(calculation.totalPaid)} جنيه")
+                Text("إجمالي السداد المتوقع: ${englishNumber(calculation.totalPaid)} جنيه")
                 Text("تاريخ الصرف: ${targetProDisplayDate(start.toString())}")
                 Text("أول قسط: ${targetProDisplayDate(first.toString())}")
                 Text("راجع البيانات قبل التأكيد النهائي.")
