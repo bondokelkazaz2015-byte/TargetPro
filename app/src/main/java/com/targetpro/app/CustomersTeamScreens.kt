@@ -201,7 +201,7 @@ fun searchCustomerRecords(context: Context, query: String): List<List<String>> {
    if(ok){
     recordCustomerInteraction(c,lead.name,phone,"تسجيل عملية من العميل","$product • القيمة/العدد: ${englishNumber(amount)} • تاريخ العملية: $date • المرحلة: $conversionStage")
     val index=data.indexOfFirst{it.id==lead.id}
-    if(index>=0){data.removeAll{it.id==lead.id};writeLeads(c,data)}
+    if(index>=0){data.removeAll{it.id==lead.id || (lead.phone.isNotBlank() && normalizeDigits(it.phone).filter{ch->ch.isDigit()}.takeLast(10)==normalizeDigits(lead.phone).filter{ch->ch.isDigit()}.takeLast(10)) || (lead.phone.isBlank() && it.name.equals(lead.name,true))};writeLeads(c,data)}
     Toast.makeText(c,if(loan||card)"تم تسجيل الطلب في الإنجازات، وسيصبح العميل حاليًا بعد تأكيد الصرف/الإصدار." else if(status=="محقق")"تم تسجيل الإنجاز وتحويل العميل إلى عميل حالي." else "تم تسجيل العملية كقيد الإجراء في الإنجازات.",Toast.LENGTH_LONG).show()
     conversionLead=null
    }else Toast.makeText(c,"توجد عملية مسجلة بالفعل لهذا العميل والمنتج؛ لم يتم إنشاء إنجاز مكرر.",Toast.LENGTH_LONG).show()
