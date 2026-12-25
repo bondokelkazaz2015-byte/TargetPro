@@ -88,6 +88,18 @@ fun renameAchievementProduct(context: Context, oldName: String, newName: String)
     }
 }
 
+fun deleteCustomerAchievementRecords(context: Context, customerName: String, customerPhone: String): Int {
+    val phoneKey = normalizeDigits(customerPhone).filter { it.isDigit() }.takeLast(10)
+    val current = loadAchievementRecords(context)
+    val kept = current.filterNot { record ->
+        val recordPhone = normalizeDigits(record.phone).filter { it.isDigit() }.takeLast(10)
+        (phoneKey.isNotBlank() && recordPhone == phoneKey) ||
+            (recordPhone.isBlank() && record.customer.trim().equals(customerName.trim(), true))
+    }
+    val removed = current.size - kept.size
+    if (removed > 0 && !saveAchievementRecords(context, kept)) return -1
+    return removed
+}
 private fun saveAchievementRecords(context: Context, records: List<AchievementRecord>): Boolean {
     val safe: (String) -> String = { value -> value.replace("~", " ").replace("\r", " ").replace("\n", " ").trim() }
     val raw = records.joinToString("\n") {
