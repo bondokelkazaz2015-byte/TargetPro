@@ -895,19 +895,25 @@ private fun PartialPaymentDialog(item: InstallmentEntry, onDismiss: () -> Unit, 
 }
 
 @Composable
-private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String, String, String, Double, String, LocalDate, Int) -> Unit) {
+private fun AddInstallmentScheduleDialog(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, LoanScheduleCalculation) -> Unit
+) {
     val context = LocalContext.current
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-    var loanType by remember { mutableStateOf("القروض الزراعية") }
+    var loanType by remember { mutableStateOf("القروض المضمنة") }
     var loanMenu by remember { mutableStateOf(false) }
-    var amount by remember { mutableStateOf("") }
+    var principalText by remember { mutableStateOf("") }
+    var durationText by remember { mutableStateOf("12") }
+    var rateText by remember { mutableStateOf("0") }
     var cycle by remember { mutableStateOf("شهري") }
     var cycleMenu by remember { mutableStateOf(false) }
-    var firstDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
-    var count by remember { mutableStateOf("12") }
+    var startDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
+    var firstDate by remember { mutableStateOf(LocalDate.now().plusMonths(1).format(installmentDateFormat)) }
     var error by remember { mutableStateOf("") }
     var confirmSave by remember { mutableStateOf(false) }
+    var showSchedule by remember { mutableStateOf(false) }
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
             val uri = result.data?.data
@@ -920,82 +926,98 @@ private fun AddInstallmentScheduleDialog(onDismiss: () -> Unit, onSave: (String,
             }
         }
     }
+    val principal = parseLocalizedDouble(principalText) ?: 0.0
+    val duration = parseLocalizedInt(durationText) ?: 0
+    val annualRate = parseLocalizedDouble(rateText) ?: -1.0
+    val start = runCatching { LocalDate.parse(startDate, installmentDateFormat) }.getOrNull()
+    val first = runCatching { LocalDate.parse(firstDate, installmentDateFormat) }.getOrNull()
+    val calculation = if (start != null && first != null) {
+        calculateLoanSchedule(principal, annualRate, duration, cycle, start, first)
+    } else null
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("إضافة جدول أقساط") },
+        title = { Text("إضافة قرض وإنشاء جدول الأقساط") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp)) {
-                OutlinedTextField(customer, { customer = it; error = "" }, label = { Text("اسم العميل") }, singleLine = true)
-                OutlinedTextField(phone, { phone = normalizeDigits(it); error = "" }, label = { Text("رقم الهاتف") }, singleLine = true)
-                TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }) { Text("اختيار رقم من جهات الاتصال") }
+            Column(Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState()).imePadding()) {
+                OutlinedTextField(customer, { customer = it; error = "" }, label = { Text("اسم العميل") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(phone, { phone = normalizeDigits(it); error = "" }, label = { Text("رقم الهاتف") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }) { Text("اختيار العميل من جهات الاتصال") }
                 Box {
                     OutlinedButton(onClick = { loanMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("نوع القرض: $loanType") }
                     DropdownMenu(expanded = loanMenu, onDismissRequest = { loanMenu = false }) {
-                        installmentLoanTypes.forEach { option ->
-                            DropdownMenuItem(text = { Text(option) }, onClick = { loanType = option; loanMenu = false })
+                        installmentLoanTypes.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { loanType = option; loanMenu = false }) }
+                    }
+                }
+                OutlinedTextField(principalText, { principalText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القرض / أصل التمويل (جنيه)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(rateText, { rateText = normalizeDigits(it); error = "" }, label = { Text("معدل الفائدة السنوي المتناقص (%)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Box {
+                    OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
+                    DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                        listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false; error = "" })
                         }
                     }
                 }
-                OutlinedTextField(amount, { amount = normalizeDigits(it); error = "" }, label = { Text("مبلغ كل قسط (جنيه)") }, singleLine = true)
-                Box {
-                    OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية القسط: $cycle") }
-                    DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
-                        installmentCycles.forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; if (option == "دفعة واحدة") count = "1"; cycleMenu = false }) }
-                    }
-                }
+                TargetProDatePickerField(startDate, { startDate = it; error = "" }, "تاريخ بداية القرض")
                 TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ أول قسط")
-                if (cycle != "دفعة واحدة") OutlinedTextField(count, { count = normalizeDigits(it); error = "" }, label = { Text("عدد الأقساط") }, singleLine = true)
+                if (calculation != null) {
+                    Text("القسط $cycle: ${money(calculation.installmentAmount)} جنيه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("عدد الأقساط: ${calculation.rows.size} • إجمالي الفوائد: ${money(calculation.totalInterest)} ج")
+                    Text("إجمالي السداد: ${money(calculation.totalPaid)} جنيه")
+                    OutlinedButton(onClick = { showSchedule = true }, modifier = Modifier.fillMaxWidth()) { Text("عرض جدول الأقساط") }
+                } else if (principalText.isNotBlank() || durationText.isNotBlank() || rateText.isNotBlank()) {
+                    Text("أكمل البيانات الصحيحة. يجب أن تكون المدة متوافقة مع دورية السداد، وأن يكون أول قسط في تاريخ بداية القرض أو بعده.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
                 if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
-                Text("يمكن إضافة العملاء الحاليين أو القدامى، واختيار رقمهم مباشرة من جهات الاتصال.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                val parsedAmount = parseLocalizedDouble(amount)
-                val parsedDate = try { LocalDate.parse(firstDate, installmentDateFormat) } catch (_: Exception) { null }
-                val parsedCount = if (cycle == "دفعة واحدة") 1 else parseLocalizedInt(count)
                 when {
                     customer.isBlank() -> error = "اكتب اسم العميل."
-                    phone.isBlank() -> error = "اختر رقم الهاتف أو اكتبه."
-                    parsedAmount == null || parsedAmount <= 0 -> error = "أدخل مبلغ قسط صحيحًا."
-                    parsedDate == null -> error = "اختر تاريخ أول قسط من التقويم."
-                    parsedCount == null || parsedCount !in 1..600 -> error = "عدد الأقساط يجب أن يكون من 1 إلى 600."
+                    phoneDigits(phone).length !in 10..15 -> error = "أدخل رقم هاتف صحيحًا."
+                    principal <= 0.0 -> error = "أدخل مبلغ قرض صحيحًا أكبر من صفر."
+                    duration !in 1..600 -> error = "مدة القرض يجب أن تكون من شهر إلى 600 شهر."
+                    annualRate !in 0.0..100.0 -> error = "معدل الفائدة يجب أن يكون من 0 إلى 100%."
+                    start == null || first == null -> error = "اختر تاريخ البداية وأول قسط."
+                    first.isBefore(start) -> error = "تاريخ أول قسط لا يمكن أن يسبق بداية القرض."
+                    calculation == null -> error = "المدة يجب أن تقبل القسمة على دورية السداد؛ مثال: 12 شهرًا للسداد ربع السنوي = 4 أقساط."
                     else -> confirmSave = true
                 }
-            }) { Text("حفظ وإنشاء الأقساط") }
+            }) { Text("مراجعة القرض") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
     )
-    if (confirmSave) {
-        val confirmedAmount = parseLocalizedDouble(amount) ?: 0.0
-        val confirmedDate = try { LocalDate.parse(firstDate, installmentDateFormat) } catch (_: Exception) { LocalDate.now() }
-        val confirmedCount = if (cycle == "دفعة واحدة") 1 else (parseLocalizedInt(count) ?: 1)
+    if (showSchedule && calculation != null) {
+        AlertDialog(
+            onDismissRequest = { showSchedule = false },
+            title = { Text("جدول الأقساط المحسوب") },
+            text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { LoanScheduleTable(calculation) } },
+            confirmButton = { TextButton(onClick = { showSchedule = false }) { Text("إغلاق") } }
+        )
+    }
+    if (confirmSave && calculation != null) {
         AlertDialog(
             onDismissRequest = { confirmSave = false },
-            title = { Text("تأكيد إنشاء جدول الأقساط") },
+            title = { Text("تأكيد إنشاء جدول القرض") },
             text = {
                 Column {
-                    Text("اسم العميل: $customer", fontWeight = FontWeight.Bold)
-                    Text("نوع القرض: $loanType")
-                    Text("مبلغ كل قسط: ${money(confirmedAmount)} جنيه")
-                    Text("عدد الأقساط: $confirmedCount")
-                    Text("إجمالي الجدول: ${money(confirmedAmount * confirmedCount)} جنيه")
-                    Text("الدورية: $cycle")
-                    Text("أول استحقاق: ${targetProDisplayDate(confirmedDate.toString())}")
-                    Text("هل تؤكد إنشاء جدول الأقساط؟", modifier = Modifier.padding(top = 8.dp))
+                    Text("العميل: $customer")
+                    Text("أصل القرض: ${money(calculation.principal)} جنيه")
+                    Text("الفائدة السنوية المتناقصة: ${calculation.annualRatePercent}%")
+                    Text("الدورية: $cycle • عدد الأقساط: ${calculation.rows.size}")
+                    Text("قيمة القسط: ${money(calculation.installmentAmount)} جنيه")
+                    Text("إجمالي الفوائد: ${money(calculation.totalInterest)} جنيه")
+                    Text("إجمالي السداد: ${money(calculation.totalPaid)} جنيه")
+                    Text("هل تؤكد إنشاء الجدول؟")
                 }
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmSave = false
-                    onSave(customer.trim(), phone.trim(), loanType, confirmedAmount, cycle, confirmedDate, confirmedCount)
-                }) { Text("تأكيد وإنشاء") }
-            },
+            confirmButton = { TextButton(onClick = { confirmSave = false; onSave(customer.trim(), phone.trim(), loanType, calculation) }) { Text("تأكيد وإنشاء") } },
             dismissButton = { TextButton(onClick = { confirmSave = false }) { Text("رجوع للتعديل") } }
         )
     }
 }
-
 
 @Composable
 private fun EditInstallmentPhoneDialog(item: InstallmentEntry, onDismiss: () -> Unit, onSave: (String) -> Unit) {
