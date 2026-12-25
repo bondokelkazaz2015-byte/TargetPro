@@ -577,7 +577,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                 if (counts == null) Toast.makeText(context, "تعذر إتمام الحذف بالكامل؛ تمت استعادة البيانات المحفوظة.", Toast.LENGTH_LONG).show()
                 else {
                     val phoneKey = phoneDigits(customerPhone).takeLast(10)
-                    entries.removeAll { item -> (phoneKey.isNotBlank() && phoneDigits(item.phone).takeLast(10) == phoneKey) || (phoneKey.isBlank() && item.customer.equals(customerName, true)) }
+                    entries.removeAll { item -> (phoneKey.isNotBlank() && (phoneDigits(item.phone).takeLast(10) == phoneKey || (phoneDigits(item.phone).isBlank() && item.customer.equals(customerName, true)))) || (phoneKey.isBlank() && item.customer.equals(customerName, true)) }
                     bulkSelectedIndices.clear()
                     recordAudit(context, "عميل", phoneKey.ifBlank { customerName }, "حذف شامل", "الاسم / الهاتف", customerName + " / " + customerPhone, "حذف من جميع الأقسام")
                     Toast.makeText(context, "تم حذف بيانات العميل من جميع الأقسام.", Toast.LENGTH_LONG).show()
