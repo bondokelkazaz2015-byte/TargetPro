@@ -297,6 +297,58 @@ fun calculateLoanSchedule(
 }
 
 @Composable
+fun LoanCalculatorScreen(modifier: Modifier = Modifier) {
+    var principalText by remember { mutableStateOf("") }
+    var durationText by remember { mutableStateOf("12") }
+    var rateText by remember { mutableStateOf("0") }
+    var cycle by remember { mutableStateOf("شهري") }
+    var cycleMenu by remember { mutableStateOf(false) }
+    var startDate by remember { mutableStateOf(LocalDate.now().format(installmentDateFormat)) }
+    var firstDate by remember { mutableStateOf(LocalDate.now().plusMonths(1).format(installmentDateFormat)) }
+    var showSchedule by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    val principal = parseLocalizedDouble(principalText) ?: 0.0
+    val duration = parseLocalizedInt(durationText) ?: 0
+    val rate = parseLocalizedDouble(rateText) ?: -1.0
+    val start = runCatching { LocalDate.parse(startDate, installmentDateFormat) }.getOrNull()
+    val first = runCatching { LocalDate.parse(firstDate, installmentDateFormat) }.getOrNull()
+    val calculation = if (start != null && first != null) calculateLoanSchedule(principal, rate, duration, cycle, start, first) else null
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(16.dp)) {
+        Text("حاسبة القروض الشخصية", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("أدخل بيانات القرض لتحصل على القسط وجدول السداد وإجمالي الفوائد والمبلغ المسدد.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(principalText, { principalText = normalizeDigits(it); error = "" }, label = { Text("مبلغ القرض / أصل التمويل (جنيه)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(durationText, { durationText = normalizeDigits(it).filter { ch -> ch.isDigit() }; error = "" }, label = { Text("مدة القرض بالشهور") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(rateText, { rateText = normalizeDigits(it); error = "" }, label = { Text("معدل الفائدة السنوي المتناقص (%)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Box {
+            OutlinedButton(onClick = { cycleMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("دورية السداد: $cycle") }
+            DropdownMenu(expanded = cycleMenu, onDismissRequest = { cycleMenu = false }) {
+                listOf("شهري", "ربع سنوي", "نصف سنوي", "سنوي").forEach { option -> DropdownMenuItem(text = { Text(option) }, onClick = { cycle = option; cycleMenu = false; error = "" }) }
+            }
+        }
+        TargetProDatePickerField(startDate, { startDate = it; error = "" }, "تاريخ بداية القرض")
+        TargetProDatePickerField(firstDate, { firstDate = it; error = "" }, "تاريخ أول قسط")
+        if (calculation != null) {
+            Text("نتيجة الحساب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Text("قيمة القسط $cycle", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${money(calculation.installmentAmount)} جنيه", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            Text("عدد الأقساط: ${calculation.rows.size}")
+            Text("إجمالي أصل القرض: ${money(calculation.principal)} جنيه")
+            Text("إجمالي الفوائد المضافة: ${money(calculation.totalInterest)} جنيه")
+            Text("إجمالي المبلغ المسدد: ${money(calculation.totalPaid)} جنيه", fontWeight = FontWeight.Bold)
+            Button(onClick = { showSchedule = true }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) { Text("عرض جدول الأقساط") }
+        } else if (principalText.isNotBlank() || durationText.isNotBlank() || rateText.isNotBlank()) {
+            Text("راجع البيانات: المدة يجب أن تكون متوافقة مع دورية السداد، وتاريخ أول قسط لا يسبق بداية القرض.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        }
+        if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+        Text("طريقة الحساب: فائدة سنوية متناقصة على الرصيد المتبقي، مع قسط دوري ثابت. لا تشمل الرسوم الإدارية أو التأمين.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+    }
+    if (showSchedule && calculation != null) {
+        AlertDialog(onDismissRequest = { showSchedule = false }, title = { Text("جدول سداد القرض") },
+            text = { Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState())) { LoanScheduleTable(calculation) } },
+            confirmButton = { TextButton(onClick = { showSchedule = false }) { Text("إغلاق") } })
+    }
+}
+@Composable
 fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         Text("جدول السداد التفصيلي", fontWeight = FontWeight.Bold)
