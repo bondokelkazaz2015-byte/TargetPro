@@ -464,10 +464,10 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                     Text("المتأخر: ${overdue.size} قسط • ${money(overdue.sumOf { it.remaining })} ج • المستحق الآن: ${money(dueNow.sumOf { it.remaining })} ج", color = if (overdue.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                                     Text("آخر سداد فعلي: " + (lastPaidDate?.let { targetProDisplayDate(it.toString()) } ?: "لا يوجد سجل سداد"), style = MaterialTheme.typography.bodySmall)
                                     Text("مدة التأخير: ${overdue.maxOfOrNull { ChronoUnit.DAYS.between(it.dueDate, today).toInt() } ?: 0} يوم", style = MaterialTheme.typography.bodySmall)
-                                    val openScheduleIndices = allCustomerIndexed.filter { !it.value.isPaid }.map { it.index }
+                                    val openScheduleIndices = allCustomerIndexed.filter { !it.value.isPaid && !it.value.dueDate.isAfter(today) }.map { it.index }
                                     val selectedScheduleIndices = openScheduleIndices.filter { it in bulkSelectedIndices }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Text("تحديد الأقساط غير مكتملة السداد (${openScheduleIndices.size})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                        Text("تحديد الأقساط المستحقة غير المسددة (${openScheduleIndices.size})", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                                         TextButton(onClick = {
                                             if (selectedScheduleIndices.size == openScheduleIndices.size) {
                                                 bulkSelectedIndices.removeAll(openScheduleIndices.toSet())
@@ -500,11 +500,12 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                                             Column(Modifier.padding(8.dp)) {
                                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                                        if (!item.isPaid) androidx.compose.material3.Checkbox(checked = originalIndex in bulkSelectedIndices, onCheckedChange = { checked -> if (checked) {
+                                                        if (!item.isPaid && !item.dueDate.isAfter(today)) androidx.compose.material3.Checkbox(checked = originalIndex in bulkSelectedIndices, onCheckedChange = { checked -> if (checked) {
                                                             // Never combine installments from different customers or schedules.
                                                             bulkSelectedIndices.removeAll { it !in allCustomerIndexed.map { row -> row.index }.toSet() }
                                                             if (originalIndex !in bulkSelectedIndices) bulkSelectedIndices.add(originalIndex)
                                                         } else bulkSelectedIndices.remove(originalIndex) })
+                                                        else if (!item.isPaid) Text("قسط قادم — غير قابل للتحديد الآن", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         Text("قسط ${item.number} من ${item.total}", fontWeight = FontWeight.SemiBold)
                                                     }
                                                     Text(targetProDisplayDate(item.dueDate.toString()), style = MaterialTheme.typography.bodySmall)
@@ -578,7 +579,7 @@ fun InstallmentsScreen(modifier: Modifier = Modifier, initialSearch: String = ""
                     Text("عدد الأقساط: ${validIndices.size}")
                     Text("إجمالي المتبقي المطلوب سداده: ${money(totalRemaining)} جنيه")
                     TargetProDatePickerField(bulkPaymentDate, { bulkPaymentDate = it }, "تاريخ السداد الفعلي")
-                    Text("سيتم سداد المتبقي فقط من كل قسط، مع الاحتفاظ بسجلات السداد السابقة.", style = MaterialTheme.typography.bodySmall)
+                    Text("سيتم سداد المتبقي بالكامل من الأقساط المستحقة أو المتأخرة المحددة فقط. الأقساط المستقبلية مستبعدة، مع الاحتفاظ بسجلات السداد السابقة.", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {
