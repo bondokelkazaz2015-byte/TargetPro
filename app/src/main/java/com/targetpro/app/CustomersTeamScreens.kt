@@ -79,6 +79,24 @@ fun syncCustomerFromAchievement(c:Context,name:String,phone:String,product:Strin
  writeLeads(c,leads)
  recordCustomerInteraction(c,name,phone,"تحديث حالة العميل",product+" • "+status)
 }
+fun deleteCustomerCrmRecords(context: Context, customerId: String, customerName: String, customerPhone: String): Int {
+ val prefs=context.getSharedPreferences("target_pro_crm",Context.MODE_PRIVATE)
+ val phoneKey=normalizeDigits(customerPhone).filter{it.isDigit()}.takeLast(10)
+ val oldLeads=prefs.getString("leads","").orEmpty()
+ val oldInteractions=prefs.getString("interactions","").orEmpty()
+ val leads=readLeads(context)
+ val keptLeads=leads.filterNot { lead -> lead.id==customerId || (phoneKey.isNotBlank() && normalizeDigits(lead.phone).filter{it.isDigit()}.takeLast(10)==phoneKey) || (normalizeDigits(lead.phone).filter{it.isDigit()}.isBlank() && lead.name.trim().equals(customerName.trim(),true)) }
+ val keptInteractions=oldInteractions.lineSequence().filter { line ->
+  if(line.isBlank()) false else {
+   val p=line.split("~"); val rowName=p.getOrNull(0).orEmpty(); val rowPhone=normalizeDigits(p.getOrNull(1).orEmpty()).filter{it.isDigit()}.takeLast(10); val rowId=p.getOrNull(5).orEmpty()
+   !(rowId==customerId || (phoneKey.isNotBlank() && rowPhone==phoneKey) || (rowPhone.isBlank() && rowName.trim().equals(customerName.trim(),true)))
+  }
+ }.joinToString("\n")
+ val safeLeads=keptLeads.joinToString("\n"){listOf(it.id,it.name,it.phone,it.product,it.stage,it.note).joinToString("~"){v->v.replace("~"," ").replace("\r"," ").replace("\n"," ")}}
+ val saved=prefs.edit().putString("leads",safeLeads).putString("interactions",keptInteractions).commit()
+ if(!saved || prefs.getString("leads",null)!=safeLeads || prefs.getString("interactions",null)!=keptInteractions){ prefs.edit().putString("leads",oldLeads).putString("interactions",oldInteractions).commit(); return -1 }
+ return leads.size-keptLeads.size
+}
 fun deleteCustomerDataEverywhere(context: Context, customerId: String, customerName: String, customerPhone: String): List<Int>? {
  val crm=context.getSharedPreferences("target_pro_crm",Context.MODE_PRIVATE)
  val installments=context.getSharedPreferences("target_pro_installments",Context.MODE_PRIVATE)
