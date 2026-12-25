@@ -350,33 +350,26 @@ fun LoanCalculatorScreen(modifier: Modifier = Modifier) {
 }
 @Composable
 fun LoanScheduleTable(calculation: LoanScheduleCalculation, modifier: Modifier = Modifier) {
+    val widths = listOf(64.dp, 124.dp, 104.dp, 104.dp, 104.dp, 112.dp)
     Column(modifier.fillMaxWidth()) {
         Text("جدول السداد التفصيلي", fontWeight = FontWeight.Bold)
-        Text("القسط الثابت المتوقع: ${money(calculation.installmentAmount)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            val widths = listOf(64.dp, 112.dp, 104.dp, 104.dp, 104.dp, 112.dp)
-            listOf("رقم", "تاريخ الاستحقاق", "القسط", "أصل القرض", "الفائدة", "الرصيد").forEachIndexed { index, title ->
-                Text(title, Modifier.width(widths[index]).padding(4.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        HorizontalDivider()
-        Column(Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
-            calculation.rows.forEach { row ->
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 5.dp)) {
-                    val values = listOf(
-                        row.number.toString(),
-                        targetProDisplayDate(row.dueDate.toString()),
-                        money(row.installment),
-                        money(row.principal),
-                        money(row.interest),
-                        money(row.remainingBalance)
-                    )
-                    val widths = listOf(64.dp, 112.dp, 104.dp, 104.dp, 104.dp, 112.dp)
-                    values.forEachIndexed { index, value ->
-                        Text(value, Modifier.width(widths[index]).padding(4.dp), style = MaterialTheme.typography.bodySmall)
-                    }
+        Text("القسط الدوري المحسوب: ${money(calculation.installmentAmount)} جنيه", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Row(Modifier.padding(vertical = 8.dp)) {
+                listOf("رقم القسط", "تاريخ الاستحقاق", "قيمة القسط", "أصل القرض", "الفائدة", "الرصيد المتبقي").forEachIndexed { index, title ->
+                    Text(title, Modifier.width(widths[index]).padding(4.dp), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelSmall)
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            HorizontalDivider()
+            Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
+                calculation.rows.forEach { row ->
+                    Row(Modifier.padding(vertical = 5.dp)) {
+                        listOf(row.number.toString(), targetProDisplayDate(row.dueDate.toString()), money(row.installment), money(row.principal), money(row.interest), money(row.remainingBalance)).forEachIndexed { index, value ->
+                            Text(value, Modifier.width(widths[index]).padding(4.dp), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
         Text("إجمالي أصل القرض: ${money(calculation.principal)} جنيه")
